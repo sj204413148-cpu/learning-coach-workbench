@@ -25,7 +25,7 @@ jobs:
           python3 -B .publish-source.py
           rm .publish-source.py
           git add -A
-          git diff --cached --check
+          git diff --cached --check "$upstream" -- . ':(exclude).github/workflows/**'
           cmp <(git show "$upstream:LICENSE") LICENSE
           test -z "$(git diff --cached --name-only -- .github/workflows)"
           git config user.name 'github-actions[bot]'
