@@ -1,0 +1,34 @@
+name: Publish source snapshot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'sj204413148-cpu/learning-coach-workbench' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Copy the reviewed source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .publish-source.py
+          test ! -e backend
+          upstream=ae33b856af82b82ece9423f6994175fb500c001c
+          git fetch --no-tags --depth=1 https://github.com/wlohf/Maieutor.git "$upstream"
+          test "$(git rev-parse FETCH_HEAD)" = "$upstream"
+          git checkout "$upstream" -- . ':(exclude).github/workflows/**'
+          python3 -B .publish-source.py
+          rm .publish-source.py
+          git add -A
+          git diff --cached --check
+          cmp <(git show "$upstream:LICENSE") LICENSE
+          test -z "$(git diff --cached --name-only -- .github/workflows)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Publish independent learning coach source snapshot' -m "Source revision: $upstream"
+          git push origin HEAD:refs/heads/main
