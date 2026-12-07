@@ -222,7 +222,7 @@ def _build_markdown(
     locale: str = "zh-CN",
 ) -> str:
     lines = [
-        "# " + t("启问周度知识巩固 · {week_start}",locale,week_start=week_start),
+        "# " + t("研习台周度知识巩固 · {week_start}",locale,week_start=week_start),
         "",
         t("> 范围：{start} 至 {end}（{zone}，结束日期不含）",locale,start=week_start,end=week_end,zone=time_zone),
         t("> 草案键：`{key}`",locale,key=draft_key),
@@ -252,7 +252,7 @@ def _build_markdown(
         lines.append("- " + t("本周暂未扫描到笔记、已完成复习或错题线索。",locale))
     for source in sources:
         ownership = {
-            "mnemox": t("启问",locale),
+            "mnemox": t("研习台",locale),
             "obsidian_read_only": t("Obsidian 只读来源",locale),
             "obsidian_conflict": t("Obsidian 冲突来源（只读）",locale),
         }.get(str(source.get("ownership")), t("只读来源",locale))
@@ -263,7 +263,7 @@ def _build_markdown(
         )
         if source.get("excerpt"):
             lines.append(t("  - 摘录：{excerpt}",locale,excerpt=_markdown_text(source["excerpt"],180)))
-    lines.extend(["", "---", t("由启问生成的可复制草案；原始来源未被修改。",locale), ""])
+    lines.extend(["", "---", t("由研习台生成的可复制草案；原始来源未被修改。",locale), ""])
     return "\n".join(lines)
 
 

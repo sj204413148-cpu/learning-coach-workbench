@@ -102,7 +102,7 @@ export function ConnectAIPanel({ onConnected, onSkip, initialBaseUrl = '' }: {
     <section aria-label="连接 AI" className={s.connectPanel}>
       <div className={s.connectHead}>
         <strong className={s.connectTitle}>先连上一个 AI</strong>
-        <p className={s.connectLead}>启问用你自己的 Key 调用模型，Key 在服务端加密保存。</p>
+        <p className={s.connectLead}>研习台用你自己的 Key 调用模型，Key 在服务端加密保存。</p>
       </div>
       {!result ? (
         <>
@@ -236,7 +236,7 @@ export function ConnectAIPanel({ onConnected, onSkip, initialBaseUrl = '' }: {
         <Notice tone="ink">
           <div className={s.connectMcpBody}>
             <span>
-              ① 获取启问的 MCP 公网地址；② 在 ChatGPT 插件/连接器中添加地址；③ 授权后直接在 ChatGPT 里使用启问，无需另配模型 Key。
+              ① 获取研习台的 MCP 公网地址；② 在 ChatGPT 插件/连接器中添加地址；③ 授权后直接在 ChatGPT 里使用研习台，无需另配模型 Key。
             </span>
             {configured?.mcp_public_url?.startsWith('https://') && (
               <Button

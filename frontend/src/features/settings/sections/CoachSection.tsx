@@ -357,7 +357,7 @@ export function CoachSection() {
     {more && <Group title="更多设置"><Rows>
       <div className={s.row}><div className={s.stack} style={{flex:1}}>
         <SwitchField label="启用教练" description="关闭后教练只在你提问时回应，不会主动提醒。" checked={p.enabled} onCheckedChange={v => set({enabled:v})} />
-        <SwitchField label="桌面通知" description={desktop ? '应用在后台时也能收到提醒。' : '仅在启问桌面版中可用。'}
+        <SwitchField label="桌面通知" description={desktop ? '应用在后台时也能收到提醒。' : '仅在研习台桌面版中可用。'}
           checked={p.desktop_notifications_enabled} disabled={!desktop || !p.enabled}
           onCheckedChange={v => set({desktop_notifications_enabled:v, ...(v ? {allowed_channels:Array.from(new Set([...(p.allowed_channels ?? []),'desktop_notification']))} : {})})} />
       </div></div>

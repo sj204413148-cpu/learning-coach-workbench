@@ -2,7 +2,6 @@ import { useState } from 'react'
 import {
   BookOpen,
   Check,
-  Film,
   FileText,
   RotateCcw,
   Sparkles,
@@ -16,26 +15,14 @@ export type ShowcaseActId = 'socratic' | 'evidence' | 'draft' | 'review'
 
 const ACT_ORDER: ShowcaseActId[] = ['socratic', 'evidence', 'draft', 'review']
 
-/**
- * Drop a rendered showcase video at `frontend/public/demo/maieutor-demo.mp4`
- * and flip this path when the animation reel is ready; the stage will surface
- * a native video view without changing page structure.
- */
-const DEMO_VIDEO_URL = '/demo/maieutor-demo.mp4?v=3'
-const DEMO_POSTER_URL = '/demo/maieutor-demo-poster.jpg?v=3'
-
 interface InteractiveShowcaseProps {
   activeAct: ShowcaseActId
   onSelectAct: (act: ShowcaseActId) => void
-  videoOpen?: boolean
-  onVideoOpenChange?: (open: boolean) => void
 }
 
 export function InteractiveShowcase({
   activeAct,
   onSelectAct,
-  videoOpen: controlledVideoOpen,
-  onVideoOpenChange,
 }: InteractiveShowcaseProps) {
   useLocaleStore(st => st.locale)
 
@@ -48,13 +35,6 @@ export function InteractiveShowcase({
   const [answerRevealed, setAnswerRevealed] = useState(false)
   const [masteryLevel, setMasteryLevel] = useState<number>(3)
   const [nextIntervalLabel, setNextIntervalLabel] = useState<string | null>(null)
-  const [localVideoOpen, setLocalVideoOpen] = useState(false)
-  const videoOpen = controlledVideoOpen ?? localVideoOpen
-  const setVideoOpen = (next: boolean) => {
-    setLocalVideoOpen(next)
-    onVideoOpenChange?.(next)
-  }
-
   const actIndex = ACT_ORDER.indexOf(activeAct)
   const progressPct = ((actIndex + 1) / ACT_ORDER.length) * 100
 
@@ -65,16 +45,11 @@ export function InteractiveShowcase({
     { id: 'review', num: '04', label: tr('今日行动与复习') },
   ]
 
-  const selectAct = (id: ShowcaseActId) => {
-    setVideoOpen(false)
-    onSelectAct(id)
-  }
-
   return (
     <div
       className={`${s.stage} ${s.spotCard}`}
       role="region"
-      aria-label={tr('启问核心学习闭环交互演示')}
+      aria-label={tr('研习台核心学习闭环交互演示')}
       onPointerMove={handleSpotlightMove}
     >
       <div className={s.stageBar}>
@@ -84,26 +59,14 @@ export function InteractiveShowcase({
               key={act.id}
               type="button"
               role="tab"
-              aria-selected={!videoOpen && activeAct === act.id}
+              aria-selected={activeAct === act.id}
               className={s.stageTab}
-              onClick={() => selectAct(act.id)}
+              onClick={() => onSelectAct(act.id)}
             >
               <span className={s.stageTabNum}>{act.num}</span>
               <span>{act.label}</span>
             </button>
           ))}
-        </div>
-
-        <div className={s.stageMetaControls}>
-          <button
-            type="button"
-            className={`${s.stagePlayBtn} ${s.stageVideoTrigger}`}
-            data-playing={videoOpen || undefined}
-            onClick={() => setVideoOpen(!videoOpen)}
-          >
-            <Film size={13} aria-hidden />
-            <span>{videoOpen ? tr('返回交互体验') : tr('观看 60s 动画短片')}</span>
-          </button>
         </div>
       </div>
 
@@ -112,19 +75,8 @@ export function InteractiveShowcase({
       </div>
 
       <div className={s.stageCanvas}>
-        <div key={videoOpen ? 'video' : activeAct} className={s.stageActBody}>
-          {videoOpen ? (
-            <div className={s.videoFrame}>
-              <video
-                src={DEMO_VIDEO_URL}
-                poster={DEMO_POSTER_URL}
-                controls
-                autoPlay
-                playsInline
-                className={s.stageVideo}
-              />
-            </div>
-          ) : activeAct === 'socratic' ? (
+        <div key={activeAct} className={s.stageActBody}>
+          {activeAct === 'socratic' ? (
             <div className={s.stageSplit}>
               <div className={s.stagePane}>
                 <div className={s.paneHeader}>
@@ -137,7 +89,7 @@ export function InteractiveShowcase({
                 <div className={s.bubbleCoach}>
                   <span className={s.coachLabel}>
                     <Sparkles size={13} aria-hidden />
-                    <span>{tr('启问教练 · 先不给结论')}</span>
+                    <span>{tr('研习台教练 · 先不给结论')}</span>
                   </span>
                   <p>
                     {tr('先想一个边界情况：假设 q 和 k 的每个分量都是均值为 0、方差为 1 的独立随机变量，当维度 d_k 扩大到 512 时，它们点积的')}
@@ -173,7 +125,7 @@ export function InteractiveShowcase({
                     </p>
                     <div className={s.sideThreadFoot}>
                       <span>{tr('快模型已提炼为 1 条待确认记忆卡线索')}</span>
-                      <Button size="sm" variant="ghost" onClick={() => selectAct('draft')}>
+                      <Button size="sm" variant="ghost" onClick={() => onSelectAct('draft')}>
                         {tr('查看草稿 →')}
                       </Button>
                     </div>
@@ -469,16 +421,6 @@ export function InteractiveShowcase({
             </div>
           )}
         </div>
-      </div>
-
-      <div className={s.stageFooter}>
-        <span className={s.videoPlaceholderNote}>
-          <Film size={13} aria-hidden />
-          <span>{tr('60 秒 1080p 功能概念短片已上线，点击右上角可随时切换观看。')}</span>
-        </span>
-        <a href={DEMO_VIDEO_URL} target="_blank" rel="noopener noreferrer" className={s.videoDirectLink}>
-          {tr('新窗口打开高清原片 (MP4) ↗')}
-        </a>
       </div>
     </div>
   )

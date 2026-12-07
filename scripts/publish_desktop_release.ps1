@@ -21,7 +21,7 @@ if (-not $ReleaseNotesPath) {
     $ReleaseNotesPath = Join-Path $Root "release-notes-v$Version.md"
 }
 
-$InstallerName = "Mnemox-Setup-$Version.exe"
+$InstallerName = "Study-Workbench-Setup-$Version.exe"
 $InstallerPath = Join-Path $DesktopReleaseDir $InstallerName
 $LatestYmlPath = Join-Path $DesktopReleaseDir "latest.yml"
 $BlockmapPath = Join-Path $DesktopReleaseDir "$InstallerName.blockmap"

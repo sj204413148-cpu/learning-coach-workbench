@@ -47,7 +47,7 @@ export function FolioIntro({ onDone }: { onDone: () => void }) {
     onDone()
   }, [onDone])
 
-  // Draw the continuous 60fps fountain-pen "maieutor" stroke.
+  // Animate the open-book brand stroke.
   useEffect(() => {
     const canvas = inkCanvasRef.current
     if (!canvas) return
@@ -179,7 +179,7 @@ export function FolioIntro({ onDone }: { onDone: () => void }) {
       data-passthrough={faded || undefined}
       role="dialog"
       aria-modal="true"
-      aria-label={tr('欢迎来到启问')}
+      aria-label={tr('欢迎来到研习台')}
     >
       <div className={s.cover} data-faded={faded || undefined}>
         <svg className={s.grain} aria-hidden="true">
@@ -191,21 +191,21 @@ export function FolioIntro({ onDone }: { onDone: () => void }) {
 
         <div className={s.folio} data-shown={shown || undefined} data-melting={melting || undefined}>
           <div className={s.top}>
-            <span>MAIEUTOR</span>
+            <span>STUDY WORKBENCH</span>
             <span className={s.sealTile} data-shown={sealShown || undefined} aria-hidden="true">
               <BrandMark size={21} spark sparkTone="live" />
             </span>
-            <span>{tr('启问 · 循证学习舱')}</span>
+            <span>{tr('研习台 · 循证学习舱')}</span>
           </div>
 
           <div className={s.mid}>
-            <canvas ref={inkCanvasRef} className={s.inkCanvas} aria-label="maieutor" />
+            <canvas ref={inkCanvasRef} className={s.inkCanvas} aria-hidden="true" />
             <div className={s.rule} data-shown={ruleShown || undefined} />
             <p className={s.welcome} data-shown={copyShown || undefined}>
               {tr('欢迎来到你的沉静学习舱')}
             </p>
             <p className={s.sub} data-shown={copyShown || undefined}>
-              {tr('启问 Maieutor · 让每一份资料与思考，都有迹可循')}
+              {tr('研习台 · 让每一份资料与思考，都有迹可循')}
             </p>
           </div>
 

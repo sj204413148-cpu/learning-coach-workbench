@@ -113,7 +113,7 @@ class PublicConfigTests(unittest.IsolatedAsyncioTestCase):
                     hidden = await client.get("/api/system/public-config")
             self.assertEqual(shown.status_code, 200, shown.text)
             self.assertEqual(shown.json(), {
-                "app_name": "启问",
+                "app_name": "研习台",
                 "source_code_url": "https://github.com/sj204413148-cpu/learning-coach-workbench",
                 "license": "MIT",
                 "ai_setup_guide_url": "",

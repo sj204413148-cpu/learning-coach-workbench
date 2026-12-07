@@ -38,7 +38,7 @@ class LocalSmtpTests(unittest.IsolatedAsyncioTestCase):
         self.patches = [
             patch.object(settings, "SMTP_HOST", "127.0.0.1"),
             patch.object(settings, "SMTP_PORT", self.port),
-            patch.object(settings, "SMTP_FROM", "启问 <no-reply@example.com>"),
+            patch.object(settings, "SMTP_FROM", "研习台 <no-reply@example.com>"),
             patch.object(settings, "SMTP_SECURITY", "none"),
             patch.object(settings, "SMTP_USERNAME", ""),
             patch.object(settings, "PUBLIC_BASE_URL", "https://maieutor.example.com"),
@@ -71,7 +71,7 @@ class LocalSmtpTests(unittest.IsolatedAsyncioTestCase):
         subject, text, html = password_reset("next-token", 30, "en-US")
         await safe_send_mail("other@example.com", subject, text, html)
         self.assertEqual(len(self.handler.messages), 2)
-        self.assertIn("Reset your Maieutor password", self.handler.messages[-1]["Subject"])
+        self.assertIn("Reset your Study Workbench password", self.handler.messages[-1]["Subject"])
         self.assertIn("expires in 30 minutes",
                       self.handler.messages[-1].get_body(preferencelist=("plain",)).get_content())
 

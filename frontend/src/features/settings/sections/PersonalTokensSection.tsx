@@ -99,7 +99,7 @@ export function PersonalTokensSection() {
           </div>
         </li>)}
       </ul>}
-      <div className={c.tokenHelp}>{en ? 'Setup: deploy Mnemox; create and save the token; configure your DSH plugin with the MCP URL above. Disable conversation sync in the DSH plugin when you do not want future conversations uploaded.' : '三步接入：部署启问 → 创建并保存令牌 → 在 DSH 插件配置上方 MCP 地址。若不希望上传后续对话，请关闭 DSH 插件内的对话同步选项。'}</div>
+      <div className={c.tokenHelp}>{en ? 'Setup: deploy Mnemox; create and save the token; configure your DSH plugin with the MCP URL above. Disable conversation sync in the DSH plugin when you do not want future conversations uploaded.' : '三步接入：部署研习台 → 创建并保存令牌 → 在 DSH 插件配置上方 MCP 地址。若不希望上传后续对话，请关闭 DSH 插件内的对话同步选项。'}</div>
       <Dialog open={secret !== null} onOpenChange={() => { /* Explicit acknowledgement only; avoid losing a once-only secret by accident. */ }} title={en ? 'Save your token now' : '请立即保存连接令牌'}
         description={en ? 'This token cannot be viewed again after you confirm. Never share it.' : '确认后无法再次查看完整令牌。请勿向他人泄露。'}
         footer={<><Button icon={<Copy />} disabled={copied} onClick={() => void copyOnce()}>{copied ? (en ? 'Copied' : '已复制') : (en ? 'Copy once' : '复制一次')}</Button><Button variant="primary" onClick={() => { setSecret(null); setCopied(false) }}>{en ? "I've saved it" : '已保存'}</Button></>}>

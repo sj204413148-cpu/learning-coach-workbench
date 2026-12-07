@@ -135,7 +135,7 @@ it('loops Tab and Shift+Tab within the Radix navigation focus scope', async () =
   await mount()
   await resize(360)
   await open()
-  const first = button('启问首页')
+  const first = button('研习台首页')
   const last = button('设置')
   await act(async () => {
     last.focus()

@@ -226,7 +226,7 @@ async def import_learning_roadmap(
             return {
                 "status": "pending_draft_exists", "requires_confirmation": True,
                 "existing_draft": _version_summary(pending),
-                "message": "已有不同内容的待确认草案。先在启问检查/处理草案，或明确 replace_pending=true。",
+                "message": "已有不同内容的待确认草案。先在研习台检查/处理草案，或明确 replace_pending=true。",
             }
 
     draft = await import_canvas(
@@ -247,6 +247,6 @@ async def import_learning_roadmap(
     return {
         "status": "draft_created", "requires_confirmation": True,
         "draft": _version_summary(row), "preview_hash": row.preview_hash,
-        "message": "已导入路线草案；正式路线未改变。请在启问路线图页面预览并确认。",
+        "message": "已导入路线草案；正式路线未改变。请在研习台路线图页面预览并确认。",
         "preview_path": "/roadmap",
     }

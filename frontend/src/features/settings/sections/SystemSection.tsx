@@ -89,7 +89,7 @@ export function SystemSection() {
     <>
       <Group title="版本">
         <Rows>
-          <Row label={<>{tr('启问')} v{version.data?.current_version ?? '…'}</>} hint="不替你学，教你会学。">
+          <Row label={<>{tr('研习台')} v{version.data?.current_version ?? '…'}</>} hint="不替你学，教你会学。">
             <Button size="sm" icon={<RefreshCw />} loading={checking} onClick={() => void check()}>
               检查更新
             </Button>

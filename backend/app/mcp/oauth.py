@@ -66,7 +66,7 @@ def protected_resource_metadata(urls: OAuthUrls) -> dict:
         "authorization_servers": [urls.issuer],
         "scopes_supported": list(SUPPORTED_SCOPES),
         "bearer_methods_supported": ["header"],
-        "resource_name": "Maieutor (启问)",
+        "resource_name": "Study Workbench (研习台)",
     }
 
 

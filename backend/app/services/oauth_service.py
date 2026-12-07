@@ -26,7 +26,7 @@ SCOPE_WRITE = "mnemox.write"
 SUPPORTED_SCOPES = (SCOPE_READ, SCOPE_SYNC, SCOPE_WRITE)
 SCOPE_DESCRIPTIONS = {
     SCOPE_READ: "读取你的学习资料、笔记、记忆和学习状态",
-    SCOPE_SYNC: "把 ChatGPT 聊天同步到启问，并按你的设置沉淀为待确认的学习记忆",
+    SCOPE_SYNC: "把 ChatGPT 聊天同步到研习台，并按你的设置沉淀为待确认的学习记忆",
     SCOPE_WRITE: "写入 Anki 记忆卡、真实错题及待确认学习路线草案",
 }
 LIFETIME_DAYS_OPTIONS = (7, 30, 90)
@@ -147,7 +147,7 @@ async def check_authorization_request(
         raise reject("invalid_request", "PKCE with code_challenge_method=S256 is required")
     requested_resource = params.get("resource")
     if requested_resource is not None and canonical_resource(requested_resource) != canonical_resource(resource):
-        raise reject("invalid_target", "resource must be this Maieutor MCP server")
+        raise reject("invalid_target", "resource must be this Study Workbench MCP server")
     scopes = granted_scopes(params.get("scope"))
     if not scopes:
         raise reject("invalid_scope", "None of the requested scopes is supported")
@@ -276,7 +276,7 @@ async def exchange_code(
     if resource is not None and canonical_resource(resource) != row.resource:
         raise OAuthError("invalid_target", "resource does not match the authorization request")
     if not await _active_user(db, row.user_id):
-        raise OAuthError("invalid_grant", "The Maieutor account is not active")
+        raise OAuthError("invalid_grant", "The Study Workbench account is not active")
     claimed = await db.execute(
         update(OAuthAuthorization)
         .where(OAuthAuthorization.id == row.id, OAuthAuthorization.status == "approved")
@@ -317,7 +317,7 @@ async def refresh_tokens(
         raise OAuthError("invalid_grant", "Refresh token was already used; the connection was revoked")
     now = utc_now_db()
     if token.expires_at <= now:
-        raise OAuthError("invalid_grant", "The connection expired; link Maieutor again")
+        raise OAuthError("invalid_grant", "The connection expired; link Study Workbench again")
     if resource is not None and canonical_resource(resource) != grant.resource:
         raise OAuthError("invalid_target", "resource does not match the connection")
     scopes = grant.scopes
@@ -327,7 +327,7 @@ async def refresh_tokens(
             raise OAuthError("invalid_scope", "A refresh cannot add scopes")
         scopes = " ".join(s for s in SUPPORTED_SCOPES if s in requested)
     if not await _active_user(db, grant.user_id):
-        raise OAuthError("invalid_grant", "The Maieutor account is not active")
+        raise OAuthError("invalid_grant", "The Study Workbench account is not active")
     claimed = await db.execute(
         update(OAuthToken).where(OAuthToken.id == token.id, OAuthToken.used_at.is_(None))
         .values(used_at=now).execution_options(synchronize_session=False)

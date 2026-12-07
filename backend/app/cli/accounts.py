@@ -28,7 +28,7 @@ from app.utils.utc import utc_now_db
 
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Maieutor account administration (U1)")
+    p = argparse.ArgumentParser(description="Study Workbench account administration (U1)")
     subs = p.add_subparsers(dest="command", required=True)
     subs.add_parser("list")
     for name in ("promote", "demote", "reset-link", "set-password"):

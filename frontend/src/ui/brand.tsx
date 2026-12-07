@@ -1,6 +1,6 @@
 /**
- * Maieutor mark: two G1-continuous open-book folio arcs meeting at a spine
- * (reading as an "M"), crowned by a subtle spark of inquiry ("启问").
+ * Study Workbench mark: two G1-continuous open-book folio arcs meeting at a spine
+ * crowned by a subtle spark.
  * Drawn on a 20-unit optical grid so curves stay razor-crisp from 14px to 48px.
  */
 import { tr, useLocaleStore } from '../i18n'
@@ -102,11 +102,11 @@ export function Wordmark({
       {!compact && (
         <span className={s.wordText}>
           <span className={s.wordTitle} data-en={en || undefined}>
-            {tr('启问')}
+            {tr('研习台')}
           </span>
           {(variant === 'lockup' || variant === 'sidebar') && (
             <span className={s.wordSub} data-variant={variant}>
-              {en ? '启问' : 'Maieutor'}
+              {en ? '研习台' : 'Study Workbench'}
             </span>
           )}
         </span>

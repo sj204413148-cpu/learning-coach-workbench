@@ -13,7 +13,7 @@
 
 ## 0. 产品定位与原则
 
-**定位（2026-11-17 方向更新）**：启问 Maieutor 的使命是**“不替你学，教你会学”**。既要把经过验证的学习科学（间隔效应、检索练习、行为设计、元认知）转化为用户的默认行为，也要逐渐培养用户主动选择学习方法、识别错因、自我检测与修正策略的能力。以跨工具学习中间层为产品形态，而非与 ChatGPT/Obsidian/Anki 重复竞争；详见[长期学习中间层 PRD V2.1](superpowers/specs/2026-11-17-learning-middle-layer-product-prd.md)与[技术设计 V2.1](superpowers/specs/2026-11-17-learning-middle-layer-technical-design.md)。本次仅确认未来方向，以下现有阶段的顺序、完成标准和状态**不因新增设计稿自动改变**。
+**定位（2026-11-17 方向更新）**：研习台 的使命是**“不替你学，教你会学”**。既要把经过验证的学习科学（间隔效应、检索练习、行为设计、元认知）转化为用户的默认行为，也要逐渐培养用户主动选择学习方法、识别错因、自我检测与修正策略的能力。以跨工具学习中间层为产品形态，而非与 ChatGPT/Obsidian/Anki 重复竞争；详见[长期学习中间层 PRD V2.1](superpowers/specs/2026-11-17-learning-middle-layer-product-prd.md)与[技术设计 V2.1](superpowers/specs/2026-11-17-learning-middle-layer-technical-design.md)。本次仅确认未来方向，以下现有阶段的顺序、完成标准和状态**不因新增设计稿自动改变**。
 
 五条执行原则：
 

@@ -2,9 +2,9 @@
 
 **English** · [中文](README.md)
 
-<img src="frontend/public/favicon.svg" alt="Maieutor logo" width="68" />
+<img src="frontend/public/favicon.svg" alt="Study Workbench logo" width="68" />
 
-# Learning Coach Workbench
+# Study Workbench
 
 **Learn how to learn.** · *不替你学，教你会学*
 
@@ -14,19 +14,17 @@
 [![Backend](https://img.shields.io/badge/Backend-FastAPI%20%2B%20SQLAlchemy%202-009688.svg)](#architecture--tech-stack)
 [![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%2B%20TypeScript-3178c6.svg)](#architecture--tech-stack)
 
-[Features & Screenshots](#features--screenshots) · [Architecture](#architecture--tech-stack) · [Self-Host](#self-host-in-5-minutes) · [Docs](docs/README.md)
+[Features](#features) · [Architecture](#architecture--tech-stack) · [Self-Host](#self-host-in-5-minutes) · [Docs](docs/README.md)
 
 <br />
-
-<img src="docs/assets/maieutor-landing.png" alt="Maieutor landing page and four-act learning loop showcase" width="96%" />
 
 </div>
 
 ---
 
-## Why Maieutor?
+## Why Study Workbench?
 
-Generic AI chats hand out fluent answers that easily create an **illusion of competence**. Maieutor encodes evidence-based cognitive science directly into its product interactions and data loop:
+Generic AI chats hand out fluent answers that easily create an **illusion of competence**. Study Workbench encodes evidence-based cognitive science directly into its product interactions and data loop:
 
 - **Questions before ready-made answers:** built-in Socratic coaching (`/socratic`), Feynman plain-language checks (`/feynman`), and progressive quizzes (`/quiz`) expose conceptual gaps first, then confirm mastery only through independent answers and delayed retests.
 - **Traceable suggestions, confirm-before-write:** every daily recommendation links back to your real materials, mistakes, focus logs, and review records; notes, tasks, wrong questions, flashcards, and roadmap edits are always **drafted first and saved only after your confirmation**.
@@ -35,9 +33,7 @@ Generic AI chats hand out fluent answers that easily create an **illusion of com
 
 ---
 
-## Features & Screenshots
-
-> All screenshots below are captured from an isolated demo environment populated with synthetic multi-domain study data (zero real learner data). Maieutor supports **Warm Paper** and **Dark Ink** themes along with bilingual Chinese/English UI.
+## Features
 
 ### 1. AI Learning Coach, Built-in Skills, Mindmap Canvas & Side-Thread Clarifications
 
@@ -46,19 +42,10 @@ Generic AI chats hand out fluent answers that easily create an **illusion of com
 - **Mid-stream Turn Steering & Project Workspaces:** steer generation mid-flight, organize chats and source files by study project, customize coach personas with scene quotes, and access quick guidance from the floating coach orb.
 - **Temporary Side-Thread Clarifications:** branch off to clarify unfamiliar concepts without polluting the main conversation; distill the exact misconception and turn it into an Anki card in one click.
 
-<p align="center">
-  <img src="docs/assets/maieutor-coach.png" alt="Maieutor AI Coach with interactive mindmap canvas and side-thread clarification drawer" width="96%" />
-</p>
-
 ### 2. Daily Action Focus & Adaptive Learning Roadmaps
 
 - **Today's Priority Action:** synthesizes due reviews, active roadmap milestones, focus rhythm, and mistake patterns into one clear next action with traceable reasoning.
 - **Diagnostic Roadmap Canvas:** import structured outlines or AI-coached plans as drafts, refine stages, prerequisites, and independent exit criteria, then track progress with five-dimensional evidence and delayed retests.
-
-<p align="center">
-  <img src="docs/assets/maieutor-today.png" alt="Maieutor Today dashboard and prioritized action" width="49%" />
-  <img src="docs/assets/maieutor-roadmap.png" alt="Maieutor adaptive learning roadmap canvas" width="49%" />
-</p>
 
 ### 3. Multi-Format Materials Library, Hybrid RAG & Page-Linked Close Reading
 
@@ -66,29 +53,15 @@ Generic AI chats hand out fluent answers that easily create an **illusion of com
 - **Hybrid Retrieval Pipeline:** semantic chunking + PostgreSQL `pg_trgm` sparse prefiltering + ChromaDB dense vector recall + Reciprocal Rank Fusion (RRF) + optional Cross-Encoder reranking.
 - **Side-by-Side Source Reader:** open a resizable PDF or Markdown reader next to your coaching thread with clickable `[P.N]` page citation jumps and selection-triggered clarifications.
 
-<p align="center">
-  <img src="docs/assets/maieutor-materials.png" alt="Maieutor materials library and chapter mastery outline" width="96%" />
-</p>
-
 ### 4. Inkstone Pomodoro Focus & FSRS Spaced Flashcards
 
 - **Focus Instruments:** switch between **Inkstone Sundial** and **Liquid Hourglass** focus modes, bind timers directly to today's tasks, and review daily/weekly/lifetime focus statistics.
 - **FSRS Active Recall Loop:** schedule flashcards and mistake reviews via the FSRS spaced-repetition algorithm, with an integrated inbox that converts side-thread blind spots into flashcards in one click.
 
-<p align="center">
-  <img src="docs/assets/maieutor-focus.png" alt="Maieutor Inkstone Pomodoro timer and focus checklist" width="49%" />
-  <img src="docs/assets/maieutor-cards.png" alt="Maieutor FSRS flashcards and side-thread blindspot inbox" width="49%" />
-</p>
-
 ### 5. Knowledge Nebula & Dynamic Learning Insights
 
 - **Multi-Domain Knowledge Nebula:** visualize concepts, prerequisite chains, and cross-domain bridges extracted from your materials and practice; switch between mastery coloring and material-nebula clustering to spot weak or unconfirmed concepts immediately.
 - **Analytics & Long-Term Memory Governance:** track peak study windows, completion rates, and rhythm trends; inspect, confirm, lock, or correct staged long-term memories before they influence coaching.
-
-<p align="center">
-  <img src="docs/assets/maieutor-graph.png" alt="Maieutor Knowledge Nebula interactive concept graph" width="49%" />
-  <img src="docs/assets/maieutor-report.png" alt="Maieutor dynamic learning report and focus analytics" width="49%" />
-</p>
 
 ---
 
@@ -181,7 +154,7 @@ flowchart LR
 ### Repository Layout
 
 ```text
-Maieutor/
+learning-coach-workbench/
 ├── backend/                  # FastAPI API, learning services, hybrid RAG, MCP server, Alembic migrations
 │   ├── app/ai/               # Multi-protocol model codecs, catalog, tool routing, RAG service
 │   ├── app/agents/           # Agent kernel and study plan execution runtime
@@ -193,7 +166,7 @@ Maieutor/
 ├── frontend/                 # React + TypeScript learning workspace and Landing Page
 │   └── src/features/         # Domain modules: landing, today, coach, roadmap, materials, focus, cards, graph, report, memory, settings
 ├── desktop/                  # Windows Electron shell, backend lifecycle manager, auto-updater
-├── integrations/             # External ecosystem plugins (e.g., DSH-Maieutor MCP bridge)
+├── integrations/             # External ecosystem plugins (e.g., DSH-Study Workbench MCP bridge)
 ├── docs/                     # ADRs, technical baseline, deployment & backup guides, visual assets
 └── docker-compose*.yml       # Local, prebuilt GHCR, and public reverse-proxy Compose definitions
 ```
@@ -239,7 +212,7 @@ See the [Deployment Guide](docs/deployment.md) and [Backup & Recovery](docs/dail
 ## FAQ
 
 <details>
-<summary><strong>1. Do I need an API key to use Maieutor?</strong></summary>
+<summary><strong>1. Do I need an API key to use Study Workbench?</strong></summary>
 
 No. Materials, PDF/Markdown close reading, planning, Pomodoro focus, mistake notebook, FSRS flashcards, Knowledge Nebula, and demo exploration all work without a model key. You only need an AI provider for native coaching, semantic vector search, or fast distillation; you can also reuse ChatGPT through the MCP bridge.
 </details>
@@ -275,12 +248,10 @@ Everything stays in your own database and volumes. Backups, access control, and 
 
 ## Documentation & Contributing
 
-This is an independent source distribution of the MIT-licensed Maieutor project. Use the source-build steps above to self-host.
+This is a self-hosted, MIT-licensed source distribution. Use the source-build steps above to self-host.
 
 - [Docs Index](docs/README.md) · [Technical Baseline](docs/technical.md) · [Deployment Guide](docs/deployment.md) · [Security](docs/security.md) · [Contributing](CONTRIBUTING.md)
 
 ## License
 
 Released under the [MIT License](LICENSE): free to use, modify, copy, distribute, and use commercially while retaining copyright and license notices, with no network copyleft requirement.
-
-> **About the name:** **启 (Qǐ)** draws on Confucius's *"do not enlighten until the learner strives to understand"*; **Maieutor** alludes to Socratic *maieutics*—helping learners give birth to genuine understanding through thoughtful questions.

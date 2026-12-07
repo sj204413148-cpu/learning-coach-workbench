@@ -11,7 +11,7 @@ import {
   WEB_INTRO_SEEN_KEY,
 } from './maieutorCalligraphy'
 
-describe('Maieutor FolioIntro & calligraphy', () => {
+describe('Study Workbench FolioIntro & calligraphy', () => {
   let container: HTMLDivElement
   let root: Root | null = null
 
@@ -42,10 +42,10 @@ describe('Maieutor FolioIntro & calligraphy', () => {
     vi.useRealTimers()
   })
 
-  it('samples a continuous non-empty maieutor calligraphy path with positive length', () => {
+  it('samples a non-empty open-book path with positive length', () => {
     const path = buildMaieutorCalligraphy()
-    expect(path.pts.length).toBeGreaterThan(200)
-    expect(path.totalLen).toBeGreaterThan(800)
+    expect(path.pts.length).toBeGreaterThan(40)
+    expect(path.totalLen).toBeGreaterThan(400)
     expect(path.pts.every(pt => Number.isFinite(pt.x) && Number.isFinite(pt.y) && pt.p > 0)).toBe(true)
   })
 
@@ -69,7 +69,7 @@ describe('Maieutor FolioIntro & calligraphy', () => {
     expect(shouldShowWebFolioIntro('/today', '?intro=1')).toBe(true)
   })
 
-  it('renders Maieutor branding (never mnemox) and dismisses on button click', () => {
+  it('renders Study Workbench branding (never mnemox) and dismisses on button click', () => {
     vi.useFakeTimers()
     const onDone = vi.fn()
     root = createRoot(container)
@@ -77,7 +77,7 @@ describe('Maieutor FolioIntro & calligraphy', () => {
       root?.render(<FolioIntro onDone={onDone} />)
     })
 
-    expect(container.textContent).toContain('MAIEUTOR')
+    expect(container.textContent).toContain('STUDY WORKBENCH')
     expect(container.textContent).toContain('欢迎来到你的沉静学习舱')
     expect(container.textContent?.toLowerCase()).not.toContain('mnemox')
 

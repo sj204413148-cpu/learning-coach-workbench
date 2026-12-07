@@ -26,12 +26,12 @@ def _make(subject: str, body: str) -> tuple[str, str, str]:
 def password_reset(token: str, minutes: int, locale: str) -> tuple[str, str, str]:
     link = _link("/reset-password", token)
     if _english(locale):
-        return _make("Reset your Maieutor password",
+        return _make("Reset your Study Workbench password",
                      f"Use the following one-time link to reset your password. "
                      f"It expires in {minutes} minutes.\n{link}\n\n"
                      "If this wasn't you, ignore this email.")
-    return _make("重置你的启问密码",
-                 f"使用下面的一次性链接重置启问密码。链接 {minutes} 分钟内有效，只能使用一次。\n{link}\n\n"
+    return _make("重置你的研习台密码",
+                 f"使用下面的一次性链接重置研习台密码。链接 {minutes} 分钟内有效，只能使用一次。\n{link}\n\n"
                  "如果不是你本人操作，忽略这封邮件即可。")
 
 
@@ -49,20 +49,20 @@ def verify_email(token: str, hours: int, locale: str, *, change: bool = False) -
 
 def security_alert(locale: str, *, reason: str) -> tuple[str, str, str]:
     if _english(locale):
-        subject = "Your Maieutor password was changed" if reason == "password" else "Email change requested"
-        body = ("Your Maieutor password has been changed." if reason == "password"
-                else "A change to your Maieutor account's email address was requested.")
+        subject = "Your Study Workbench password was changed" if reason == "password" else "Email change requested"
+        body = ("Your Study Workbench password has been changed." if reason == "password"
+                else "A change to your Study Workbench account's email address was requested.")
         return _make(subject, body +
                      "\nIf this wasn't you, change your password immediately and contact the site administrator.")
-    subject = "你的启问密码已修改" if reason == "password" else "启问邮箱修改申请提醒"
-    body = "你的启问账号密码已经修改。" if reason == "password" else "有人申请修改你的启问账号邮箱。"
+    subject = "你的研习台密码已修改" if reason == "password" else "研习台邮箱修改申请提醒"
+    body = "你的研习台账号密码已经修改。" if reason == "password" else "有人申请修改你的研习台账号邮箱。"
     return _make(subject, body + "\n如果不是你本人操作，请立即修改密码，并联系站点管理员。")
 
 
 def test_mail(locale: str) -> tuple[str, str, str]:
     if _english(locale):
-        return _make("Maieutor test email",
-                     "Email delivery for this Maieutor instance is working. "
+        return _make("Study Workbench test email",
+                     "Email delivery for this Study Workbench instance is working. "
                      "This message was sent by the site administrator.")
-    return _make("启问测试邮件",
-                 "这是一封由站点管理员发出的启问测试邮件。收到这封邮件说明当前站点邮件发送功能正常。")
+    return _make("研习台测试邮件",
+                 "这是一封由站点管理员发出的研习台测试邮件。收到这封邮件说明当前站点邮件发送功能正常。")

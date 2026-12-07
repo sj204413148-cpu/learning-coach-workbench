@@ -45,7 +45,7 @@ export async function signalFocusCompletion(record: PomodoroRecord, soundEnabled
   const session = captureApiSession()
   const en = getLocale() === 'en-US'
   const oldTitle = document.title
-  const doneTitle = en ? '✓ Focus done · Maieutor' : '✓ 专注完成 · 启问'
+  const doneTitle = en ? '✓ Focus done · Study Workbench' : '✓ 专注完成 · 研习台'
   document.title = doneTitle
   const restore = () => {
     if (document.hidden) return

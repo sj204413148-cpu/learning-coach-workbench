@@ -2,7 +2,7 @@
 
 > 更新日期：2026-11-17
 
-> 2026-10-11 起项目更名为**启问 Maieutor**；此前历史文档中的 Mnemox 指同一项目。
+> 2026-10-11 起项目更名为**研习台**；此前历史文档中的 Mnemox 指同一项目。
 
 本目录只保留当前实现基线、仍有效的架构决策、可复用的验证证据和周期更新。需要判断“现在是什么”和“下一步做什么”时，优先阅读现行基线，不要把历史方案当成待办清单。
 
@@ -23,8 +23,8 @@
 
 ## 2026-11-17 已确认方向专题（V2.1 设计候选，未实现）
 
-- [启问长期学习中间层 PRD V2.1](superpowers/specs/2026-11-17-learning-middle-layer-product-prd.md)：基于首次评审完善真实学习证据、外部授权、连接器、教学策略、教练及前端需求；不是上线证明。
-- [启问长期学习中间层技术设计 V2.1](superpowers/specs/2026-11-17-learning-middle-layer-technical-design.md)：5 个 B0 的具体数据/权限/回退/同步协议、迁移/验收方案与首张可派工任务卡；仍需接口和安全评审。
+- [研习台长期学习中间层 PRD V2.1](superpowers/specs/2026-11-17-learning-middle-layer-product-prd.md)：基于首次评审完善真实学习证据、外部授权、连接器、教学策略、教练及前端需求；不是上线证明。
+- [研习台长期学习中间层技术设计 V2.1](superpowers/specs/2026-11-17-learning-middle-layer-technical-design.md)：5 个 B0 的具体数据/权限/回退/同步协议、迁移/验收方案与首张可派工任务卡；仍需接口和安全评审。
 - [V2 首次独立技术评审（2026-11-17）](updates/2026/2026-11-17_learning-middle-layer-v2-independent-technical-review.md)：历史评审结论，含 5 个阻塞项、8 个改进项和 16 条验收用例；后续 V2.1 已据此修订，不能把历史 NO-GO 当作 V2.1 的自动新评审结论。
 - [V2.1 修订与静态检查记录（2026-11-17）](updates/2026/2026-11-17_learning-middle-layer-v21-design-reconciliation.md)：5 项 B0 的设计关闭映射、18 个需求追踪、16 条验收用例与实际检查结果；仍待数据库/安全接口评审与代码验收。
 - [TASK-01 接口与迁移专项评审（2026-11-17）](updates/2026/2026-11-17_task01-interface-migration-review.md)：核对 OAuthGrant/SyncReceipt 可复用边界、迁移头 v74、两表最小化与复合用户归属 FK，给出具体 API/DDL/事务/验收草案；允许隔离迁移草案，不允许直接生产切流。

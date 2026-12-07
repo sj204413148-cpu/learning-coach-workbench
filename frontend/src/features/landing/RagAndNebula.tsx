@@ -394,11 +394,11 @@ export function RagAndNebula() {
             <span className={s.sectionIndex}>05 · DIFFERENCE</span>
             <h2 className={s.sectionTitle}>{tr('为什么不是又一个 AI 聊天框')}</h2>
             <p className={s.sectionLead}>
-              {tr('通用对话擅长替你完成输出，启问专注帮你把知识真正装进大脑。')}
+              {tr('通用对话擅长替你完成输出，研习台专注帮你把知识真正装进大脑。')}
             </p>
           </div>
 
-          <div className={s.vsStage} role="table" aria-label={tr('启问与通用 AI 对话工具对比')}>
+          <div className={s.vsStage} role="table" aria-label={tr('研习台与通用 AI 对话工具对比')}>
             <div className={s.vsColumnMuted}>
               <div className={s.vsHeaderMuted}>{tr('通用 AI 对话框')}</div>
               {compareRows.map(row => (
@@ -417,7 +417,7 @@ export function RagAndNebula() {
             </div>
 
             <div className={`${s.vsColumnGlow} ${s.spotCard}`} onPointerMove={handleSpotlightMove}>
-              <div className={s.vsHeaderGlow}>{tr('启问 Maieutor')}</div>
+              <div className={s.vsHeaderGlow}>{tr('研习台')}</div>
               {compareRows.map(row => (
                 <div key={row.dim} className={s.vsItemGlow}>
                   <span className={s.vsDim}>{row.dim}</span>

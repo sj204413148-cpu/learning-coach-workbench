@@ -1,6 +1,6 @@
 # Privacy notice
 
-Maieutor stores your account information, learning goals, plans, sessions, chats, notes and materials you upload so the learning features can operate. Your self-hosted Maieutor instance processes and stores this information.
+Study Workbench stores your account information, learning goals, plans, sessions, chats, notes and materials you upload so the learning features can operate. Your self-hosted Study Workbench instance processes and stores this information.
 
 When you use an AI provider you configure, relevant chats or analysis content is sent to that provider. If web search is enabled, search terms are sent to the configured search service. Review the privacy policy of each external provider.
 

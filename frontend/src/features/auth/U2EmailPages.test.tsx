@@ -28,7 +28,7 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.mocked(getPublicSystemConfig).mockResolvedValue({
-    app_name: '启问', source_code_url: '', license: 'MIT',
+    app_name: '研习台', source_code_url: '', license: 'MIT',
     registration_mode: 'open', first_user: false, email_enabled: true, email_reset_minutes: 30,
   })
   vi.mocked(confirmVerificationEmail).mockResolvedValue({ status: 'verified' })

@@ -1,4 +1,4 @@
-# 启问 Maieutor v2.2.0
+# 研习台 v2.2.0
 
 发布时间：2026-11-30 · 官网：[https://maieutor.com](https://maieutor.com)
 
@@ -28,7 +28,7 @@
 
 ## Windows 桌面版安装说明
 
-1. 下载下方资产中的 **`Maieutor-Setup-2.2.0.exe`** 并双击安装。
+1. 下载下方资产中的 **`Study-Workbench-Setup-2.2.0.exe`** 并双击安装。
 2. 首次运行为开箱即用的本地 SQLite 环境，无需单独安装 Python、Node.js 或 Docker；打开应用注册账号后，在「设置 → AI 模型」填入自己的模型 Key（或本地 Ollama / LM Studio 地址）即可使用。
 3. **关于 Windows SmartScreen 提示**：本开源版本暂未购买商业 Authenticode 代码签名证书，首次运行若系统弹出「Windows 已保护你的电脑」，可先对照 `SHA256SUMS.txt` 校验文件哈希，确认一致后点击「更多信息 → 仍要运行」。
 
@@ -44,7 +44,7 @@ docker compose -f docker-compose.yml -f docker-compose.prebuilt.yml -f docker-co
 
 ## 发布资产
 
-- Windows 安装包：`Maieutor-Setup-2.2.0.exe`
+- Windows 安装包：`Study-Workbench-Setup-2.2.0.exe`
 - 自动更新清单：`latest.yml`
-- 差分更新文件：`Maieutor-Setup-2.2.0.exe.blockmap`
+- 差分更新文件：`Study-Workbench-Setup-2.2.0.exe.blockmap`
 - 校验清单：`SHA256SUMS.txt`

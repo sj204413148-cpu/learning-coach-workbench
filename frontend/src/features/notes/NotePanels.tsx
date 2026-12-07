@@ -311,7 +311,7 @@ export function VaultDialog({ open, onOpenChange, manualSupported = true, schedu
     }
     setRes(prev => (prev ? { ...prev, conflicted: Math.max(0, prev.conflicted - 1), conflicts: prev.conflicts.filter(c => c.note_id !== id) } : prev))
     await syncEngine.syncAll()
-    toast.success(strategy === 'keep_local' ? '已保留启问里的内容' : '已采用 Vault 版本')
+    toast.success(strategy === 'keep_local' ? '已保留研习台里的内容' : '已采用 Vault 版本')
   }
   return (
     <Dialog

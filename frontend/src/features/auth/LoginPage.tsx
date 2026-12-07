@@ -201,7 +201,7 @@ export function LoginPage() {
         }
         try {
           await login(username.trim(), password)
-          toast.success('注册成功，欢迎来到启问')
+          toast.success('注册成功，欢迎来到研习台')
         } catch {
           toast.success('注册成功，请登录')
           setMode('login')
@@ -286,8 +286,8 @@ export function LoginPage() {
           </h2>
           <p className={s.folioLead}>
             {locale === 'en-US'
-              ? "Maieutor won't do the learning for you. It helps you get better at it: materials, planning, focus, review, and reflection in one loop, with every suggestion traced back to your own learning records."
-              : '启问把资料、计划、专注、复习与复盘连成一个闭环。它记得你在哪里卡住，每一条建议都能追溯到你自己的学习记录。'}
+              ? "Study Workbench won't do the learning for you. It helps you get better at it: materials, planning, focus, review, and reflection in one loop, with every suggestion traced back to your own learning records."
+              : '研习台把资料、计划、专注、复习与复盘连成一个闭环。它记得你在哪里卡住，每一条建议都能追溯到你自己的学习记录。'}
           </p>
           <ol className={s.principles}>
             <li className={s.principle}>

@@ -75,7 +75,7 @@ async def public_config(db: AsyncSession = Depends(get_db)) -> PublicConfigOut:
         registration_mode=mode, first_user=first_user,
         email_enabled=mail_enabled(),
         email_reset_minutes=settings.EMAIL_RESET_TOKEN_MINUTES,
-        app_name="启问",
+        app_name="研习台",
         source_code_url=settings.SOURCE_CODE_URL,
         license="MIT",
         ai_setup_guide_url=settings.AI_SETUP_GUIDE_URL,
@@ -617,7 +617,7 @@ async def seed_demo_workspace(
 async def get_version(_current_user: User = Depends(get_current_user)):
     """返回当前应用版本"""
     return VersionInfoOut(
-        app_name="启问",
+        app_name="研习台",
         current_version=settings.APP_VERSION,
         checked_at=_now_iso(),
     )
@@ -654,7 +654,7 @@ async def check_update(db: AsyncSession = Depends(get_db), current_user: User = 
             payload = _parse_manifest(response.json())
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
-            # A private/unpublished Maieutor manifest is expected before launch.
+            # A private/unpublished Study Workbench manifest is expected before launch.
             # No update toast and no bell notification are warranted.
             return UpdateInfoOut(
                 has_update=False, current_version=settings.APP_VERSION,
@@ -681,7 +681,7 @@ async def check_update(db: AsyncSession = Depends(get_db), current_user: User = 
         locale = await user_locale(db, int(current_user.id))
         await record_notification(
             db, int(current_user.id), kind="app_update",
-            title=t("启问 v{version} 已发布", locale, version=latest_version[:40]),
+            title=t("研习台 v{version} 已发布", locale, version=latest_version[:40]),
             body=t("可以在「设置 · 系统与更新」中查看更新说明并安装。", locale),
             action_label=t("查看", locale),
             dedupe_key=f"app_update:{latest_version[:60]}",

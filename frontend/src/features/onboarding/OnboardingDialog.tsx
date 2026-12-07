@@ -89,7 +89,7 @@ export function OnboardingDialog() {
       onOpenChange={value => (value ? setOpen(true) : close())}
       width={38}
       title={<span className="mx-serif">先跑通一个学习闭环</span>}
-      description="启问把资料、计划、专注和复盘连成闭环，每条建议都能追溯到你的学习记录。"
+      description="研习台把资料、计划、专注和复盘连成闭环，每条建议都能追溯到你的学习记录。"
     >
       {connectingAI ? (
         <ConnectAIPanel

@@ -244,7 +244,7 @@ function createWindow({ withSplash = false, backgroundColor = '#F4F1EA' } = {}) 
     height: 860,
     minWidth: 960,
     minHeight: 680,
-    title: 'Maieutor',
+    title: 'Study Workbench',
     backgroundColor,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -552,8 +552,8 @@ if (singleInstanceLock) {
       }
       await dialog.showMessageBox({
         type: 'error',
-        title: 'Maieutor 启动失败',
-        message: 'Maieutor 启动失败',
+        title: 'Study Workbench 启动失败',
+        message: 'Study Workbench 启动失败',
         detail: String(error && error.stack ? error.stack : error),
       })
       detachSplashView()

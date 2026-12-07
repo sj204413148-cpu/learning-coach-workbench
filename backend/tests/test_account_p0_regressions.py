@@ -126,7 +126,7 @@ class PackagedRootTests(unittest.TestCase):
                             self.assertIn("packaged-root", response.text)
                         else:
                             self.assertEqual(response.json(), {
-                                "message": "Maieutor API", "version": settings.APP_VERSION, "docs": "/docs",
+                                "message": "Study Workbench API", "version": settings.APP_VERSION, "docs": "/docs",
                             })
                     finally:
                         client.close()

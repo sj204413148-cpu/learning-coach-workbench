@@ -151,10 +151,10 @@ $stalePatterns = @(
     "Mnemox Setup *.exe.blockmap",
     "Mnemox-Setup-*.exe",
     "Mnemox-Setup-*.exe.blockmap",
-    "Maieutor Setup *.exe",
-    "Maieutor Setup *.exe.blockmap",
-    "Maieutor-Setup-*.exe",
-    "Maieutor-Setup-*.exe.blockmap"
+    "Study Workbench Setup *.exe",
+    "Study Workbench Setup *.exe.blockmap",
+    "Study-Workbench-Setup-*.exe",
+    "Study-Workbench-Setup-*.exe.blockmap"
 )
 foreach ($pattern in $stalePatterns) {
     Get-ChildItem -Path $ReleaseDesktopDir -Filter $pattern -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue

@@ -287,7 +287,7 @@ v1.1.0 重点补齐了更适合公开试用的联网搜索和 token 预算配置
 本次文档同步了 1.0.8 围绕联网搜索、图片上传和番茄体验的修复：
 
 - **Responses 联网搜索修复**：GPT / OpenAI-compatible 中转在流式对话中优先使用 Responses hosted `web_search`，请求形态与 Codex 使用方式保持一致：`tools: [{"type": "web_search"}]`、`tool_choice` 自动或按搜索意图强制触发、`include` 返回搜索来源。
-- **联网搜索回退增强**：hosted `web_search` 不支持时，自动回退到 Responses function tool；再不支持时回退到 Chat Completions 流式 tools + 启问本地搜索工具。
+- **联网搜索回退增强**：hosted `web_search` 不支持时，自动回退到 Responses function tool；再不支持时回退到 Chat Completions 流式 tools + 研习台本地搜索工具。
 - **自动搜索触发更稳**：用户明确表达“联网、搜索、最新、当前、today、latest”等意图时会强制触发联网搜索，普通问题保持 `auto`，避免不必要的搜索。
 - **本地搜索兜底更可靠**：应用层 `web_search` 从单一 DuckDuckGo HTML 扩展为 DuckDuckGo、Bing RSS、Bing HTML 多级解析，减少无结果导致的降级失败。
 - **图片上传与番茄背景图优化**：图片上传默认上限提升到 50MB；番茄背景图改为走后端图片接口保存和鉴权访问，不再依赖浏览器保存大体积 base64。

@@ -38,7 +38,6 @@ export function LandingPage() {
 
   const pageRef = useRef<HTMLDivElement | null>(null)
   const [activeAct, setActiveAct] = useState<ShowcaseActId>('socratic')
-  const [videoOpen, setVideoOpen] = useState(false)
   const [deployMode, setDeployMode] = useState<'prebuilt' | 'build'>('build')
   const [copied, setCopied] = useState(false)
   const [scrollPct, setScrollPct] = useState(0)
@@ -131,7 +130,7 @@ export function LandingPage() {
       <header className={s.header}>
         <div className={s.scrollProgress} style={{ width: `${scrollPct}%` }} aria-hidden="true" />
         <div className={`${s.container} ${s.headerInner}`}>
-          <a href="#top" className={s.brandLink} aria-label={tr('启问 Maieutor 首页')}>
+          <a href="#top" className={s.brandLink} aria-label={tr('研习台 首页')}>
             <Wordmark tile={26} variant="lockup" />
           </a>
 
@@ -220,11 +219,10 @@ export function LandingPage() {
                   size="lg"
                   icon={<Play size={15} />}
                   onClick={() => {
-                    setVideoOpen(true)
                     document.getElementById('showcase')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
                   }}
                 >
-                  {tr('观看 60s 概念短片')}
+                  {tr('查看交互演示')}
                 </Button>
                 <a href="#deploy">
                   <Button variant="ghost" size="lg">
@@ -255,8 +253,6 @@ export function LandingPage() {
               <InteractiveShowcase
                 activeAct={activeAct}
                 onSelectAct={setActiveAct}
-                videoOpen={videoOpen}
-                onVideoOpenChange={setVideoOpen}
               />
             </div>
           </div>
@@ -308,7 +304,7 @@ export function LandingPage() {
               <span className={s.sectionIndex}>02 · PEDAGOGY ENGINE</span>
               <h2 className={s.sectionTitle}>{tr('把认知科学写进系统机制，而不只是写进提示词')}</h2>
               <p className={s.sectionLead}>
-                {tr('点选下方 6 种经过验证的学习策略，看启问如何把它们拆解为真实交互、算法排程与证据闭环。')}
+                {tr('点选下方 6 种经过验证的学习策略，看研习台如何把它们拆解为真实交互、算法排程与证据闭环。')}
               </p>
             </div>
 
@@ -342,7 +338,7 @@ export function LandingPage() {
                 <div className={s.capabilityRow}>
                   <h3 className={s.capabilityTitle}>{tr('也能与 ChatGPT 协同（MCP）')}</h3>
                   <p className={s.capabilityBody}>
-                    {tr('通过 MCP 与 OAuth 连接 ChatGPT，让日常对话沉淀为启问中的待确认学习记忆与复习线索，不必重复配置模型 Key。')}
+                    {tr('通过 MCP 与 OAuth 连接 ChatGPT，让日常对话沉淀为研习台中的待确认学习记忆与复习线索，不必重复配置模型 Key。')}
                   </p>
                 </div>
 
@@ -405,13 +401,10 @@ export function LandingPage() {
         {/* 7. Closing */}
         <section className={s.closing} data-reveal="true">
           <div className={`${s.container} ${s.closingInner}`}>
-            <p className={s.etymology}>
-              {tr('「启」来自《论语》“不愤不启”；Maieutor 源自苏格拉底产婆术——用提问帮助你把知识真正想明白。')}
-            </p>
             <div className={s.heroCtas} style={{ marginTop: 0 }}>
               <Link to={isAuthenticated ? '/today' : '/login'}>
                 <Button variant="primary" size="lg" iconRight={<ArrowRight size={16} />}>
-                  {isAuthenticated ? tr('回到学习舱') : tr('立即体验启问')}
+                  {isAuthenticated ? tr('回到学习舱') : tr('立即体验研习台')}
                 </Button>
               </Link>
               <a href={repoUrl} target="_blank" rel="noopener noreferrer">
@@ -426,7 +419,7 @@ export function LandingPage() {
 
       <footer className={s.footer}>
         <div className={`${s.container} ${s.footerInner}`}>
-          <span>{tr('学习教练工作台 · MIT 开源许可证')}</span>
+          <span>{tr('研习台 · MIT 开源许可证')}</span>
           <div className={s.footerLinks}>
             <Link to="/privacy">{tr('隐私说明')}</Link>
             <Link to="/login">{tr('登录')}</Link>

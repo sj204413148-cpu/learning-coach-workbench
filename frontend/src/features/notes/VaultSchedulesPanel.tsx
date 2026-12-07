@@ -46,7 +46,7 @@ function OwnedVaultSchedules({ owner }: { owner: number }) {
   return (
     <section aria-label="定时同步">
       <h3>定时同步</h3>
-      <p>服务器挂载好你的 Vault 后，授权启问定时读取 Markdown。输入该挂载目录内的相对路径。</p>
+      <p>服务器挂载好你的 Vault 后，授权研习台定时读取 Markdown。输入该挂载目录内的相对路径。</p>
       <div style={{ display: 'grid', gap: 10 }}>
         <Field label="Vault 相对路径" htmlFor="vault-schedule-path" hint="填写子目录名称，或用 . 代表账号挂载目录">
           <Input id="vault-schedule-path" value={path} onChange={e => setPath(e.target.value)} maxLength={512} />

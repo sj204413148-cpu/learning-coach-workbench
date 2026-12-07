@@ -123,8 +123,8 @@ export function ConsentPage() {
     body = (
       <section className={s.state} aria-live="polite">
         <h1 className={s.title}>这个授权请求已经失效</h1>
-        <p className={s.lead}>回到 ChatGPT 重新连接启问。授权链接 10 分钟内有效，并且只能在发起它的浏览器里打开。</p>
-        <Link className={s.textLink} to="/today">回到启问</Link>
+        <p className={s.lead}>回到 ChatGPT 重新连接研习台。授权链接 10 分钟内有效，并且只能在发起它的浏览器里打开。</p>
+        <Link className={s.textLink} to="/today">回到研习台</Link>
       </section>
     )
   } else if (request.isPending) {
@@ -155,13 +155,13 @@ export function ConsentPage() {
       <>
         <header className={s.head}>
           <p className={s.kicker}>授权连接</p>
-          <h1 className={s.title} id="consent-title">{trf('{0} 想连接你的启问', [data.client.name])}</h1>
+          <h1 className={s.title} id="consent-title">{trf('{0} 想连接你的研习台', [data.client.name])}</h1>
           <p className={s.sub}>{`来自 ${data.client.host ?? data.client.id}`}</p>
         </header>
 
         <div className={s.sheet}>
           <div className={s.block}>
-            <span className={s.label}>启问账号</span>
+            <span className={s.label}>研习台账号</span>
             <div className={s.account}>
               <strong className={s.username}>{data.account.username}</strong>
               <Button size="sm" variant="ghost" onClick={() => logout()} disabled={deciding !== null}>

@@ -2,9 +2,9 @@
 
 [English](README.en.md) · **中文**
 
-<img src="frontend/public/favicon.svg" alt="启问 Maieutor 标志" width="68" />
+<img src="frontend/public/favicon.svg" alt="研习台 标志" width="68" />
 
-# 学习教练工作台
+# 研习台
 
 **不替你学，教你会学。** · *Learn how to learn*
 
@@ -14,19 +14,17 @@
 [![Backend](https://img.shields.io/badge/Backend-FastAPI%20%2B%20SQLAlchemy%202-009688.svg)](#系统架构与技术栈)
 [![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%2B%20TypeScript-3178c6.svg)](#系统架构与技术栈)
 
-[核心功能](#核心功能与界面预览) · [系统架构](#系统架构与技术栈) · [5 分钟部署](#5-分钟自己部署) · [文档导航](docs/README.md)
+[核心功能](#核心功能) · [系统架构](#系统架构与技术栈) · [5 分钟部署](#5-分钟自己部署) · [文档导航](docs/README.md)
 
 <br />
-
-<img src="docs/assets/maieutor-landing.png" alt="启问 Maieutor 首页与四幕核心学习闭环" width="96%" />
 
 </div>
 
 ---
 
-## 为什么选择启问？
+## 为什么选择研习台？
 
-普通 AI 聊天工具擅长直接给你标准答案，却容易制造「看懂了就会了」的**流利度错觉**。启问把经过验证的认知科学机制写进产品交互与数据闭环中：
+普通 AI 聊天工具擅长直接给你标准答案，却容易制造「看懂了就会了」的**流利度错觉**。研习台把经过验证的认知科学机制写进产品交互与数据闭环中：
 
 - **会追问，不替你思考**：内置苏格拉底式追问（`/socratic`）、费曼无术语复述（`/feynman`）与递进自测（`/quiz`），先暴露理解漏洞，再通过独立作答与延迟复测验证真实掌握。
 - **建议可追溯，写入前先问你**：每条今日行动与教练建议均可追溯到你的真实资料、错题、专注与复习记录；笔记、任务、错题、记忆卡与路线变更一律**先起草、经确认后落库**。
@@ -35,9 +33,7 @@
 
 ---
 
-## 核心功能与界面预览
-
-> 以下全部界面截图均采自隔离演示环境中的真实运行画面（合成多学科测试数据，不含任何真实用户隐私），支持**宣纸暖色**与**炭墨深色**双主题及中英双语界面。
+## 核心功能
 
 ### 1. 学习教练对话、内置 Skill、思维导图与划词追问小窗
 
@@ -46,19 +42,10 @@
 - **流式中途转向（Turn Steering）与项目工作区**：对话生成过程中支持实时微调方向；按学习项目聚合对话与关联资料；支持自定义教练人格与场景鼓励语录。
 - **临时概念追问小窗**：主线或原文划词即可开启独立分支小窗追问术语，提炼卡点摘要并轻量同步回主线，同时自动进入记忆卡收件箱。
 
-<p align="center">
-  <img src="docs/assets/maieutor-coach.png" alt="启问学习教练对话、交互式思维导图与临时追问小窗" width="96%" />
-</p>
-
 ### 2. 今日行动与自适应学习路线画布
 
 - **「今天这一件事」行动面板**：综合到期复习、学习路线进度、近期专注节律与待处理错题，聚焦今天最值得做的一件事，并在旁展示清晰依据，减少决策内耗。
 - **诊断式学习路线画布**：可将对话或外部大纲一键导入为路线草案，按阶段拆解知识节点、学习目标、先修依赖与独立验收标准；确认版本后与五维能力证据、延迟复测闭环联动。
-
-<p align="center">
-  <img src="docs/assets/maieutor-today.png" alt="启问今日行动面板与学习进展" width="49%" />
-  <img src="docs/assets/maieutor-roadmap.png" alt="启问自适应学习路线画布与阶段节点" width="49%" />
-</p>
 
 ### 3. 多格式资料库、混合 RAG 检索与原文精读分栏
 
@@ -66,29 +53,15 @@
 - **混合检索与精细重排**：采用语义切片 + PostgreSQL `pg_trgm` 稀疏预过滤 + ChromaDB 稠密向量召回 + RRF 排名融合 + 可选 Cross-Encoder 重排，兼顾代码/术语精确匹配与跨词语义召回。
 - **右侧可调宽原文精读分栏**：对话时随时展开 PDF 原件或 Markdown 目录精读，支持点击回答中的页码引用 `[P.N]` 直跳 PDF 对应页，并与划词追问联动。
 
-<p align="center">
-  <img src="docs/assets/maieutor-materials.png" alt="启问私有资料库、章节目录与知识点进展" width="96%" />
-</p>
-
 ### 4. 墨砚日晷番茄钟与 FSRS 间隔记忆卡
 
 - **专注仪表盘**：提供「墨砚日晷」与「液态沙漏」双视觉器物模式，可直接绑定今日学习任务、记录每日/每周/累计专注时长与历史落印。
 - **FSRS 主动回忆闭环**：采用 FSRS 间隔重复算法调度复习卡与错题本；对话中通过划词小窗理清的概念盲点会自动汇总到页面顶部，一键转为复习卡进入长期巩固。
 
-<p align="center">
-  <img src="docs/assets/maieutor-focus.png" alt="启问墨砚日晷番茄钟与专注清单" width="49%" />
-  <img src="docs/assets/maieutor-cards.png" alt="启问 FSRS 间隔记忆卡与划词盲点待制卡收件箱" width="49%" />
-</p>
-
 ### 5. 知识星图（Knowledge Nebula）与学习洞察报告
 
 - **多领域知识星图**：将从资料、笔记与练习中沉淀的知识点与先修/相关/对比关系绘制为交互式星图，支持按**掌握度**或**资料星云**视角着色、筛选薄弱与待确认节点，直观定位知识缺口。
 - **动态学习报告与长期记忆治理**：持续分析高效时段、专注完成率与节奏波动，给出下阶段可执行建议；所有长期记忆均区分「待确认（Staged）」与「已确认（Confirmed）」，可随时审查、纠错或锁定。
-
-<p align="center">
-  <img src="docs/assets/maieutor-graph.png" alt="启问多领域知识星图 Knowledge Nebula" width="49%" />
-  <img src="docs/assets/maieutor-report.png" alt="启问动态学习报告与节律分析" width="49%" />
-</p>
 
 ---
 
@@ -181,7 +154,7 @@ flowchart LR
 ### 仓库核心目录
 
 ```text
-Maieutor/
+learning-coach-workbench/
 ├── backend/                  # FastAPI 后端、学习闭环服务、混合 RAG、MCP Server 与 Alembic 迁移
 │   ├── app/ai/               # 多协议 Provider 编解码、模型目录、工具路由与检索服务
 │   ├── app/agents/           # Agent Kernel 与学习计划执行器
@@ -193,7 +166,7 @@ Maieutor/
 ├── frontend/                 # React + TypeScript 学习工作台与官网 Landing Page
 │   └── src/features/         # 按领域组织：landing / today / coach / roadmap / materials / focus / cards / graph / report / memory / settings
 ├── desktop/                  # Windows Electron 桌面端壳、后端生命周期托管与自动更新
-├── integrations/             # 外部生态集成插件（如 DSH-Maieutor MCP 桥接）
+├── integrations/             # 外部生态集成插件（如 DSH-Study Workbench MCP 桥接）
 ├── docs/                     # 架构决策 ADR、技术基线、部署与备份运维指南及预览资源
 └── docker-compose*.yml       # 本地自部署、GHCR 预构建镜像与公网反向代理编排配置
 ```
@@ -241,7 +214,7 @@ cd frontend && npm install && npm run dev
 <details>
 <summary><strong>1. 必须配置 API Key 才能使用吗？</strong></summary>
 
-不需要。资料管理、PDF/Markdown 精读、学习计划、墨砚番茄钟、错题本、FSRS 记忆卡、知识星图及示例体验都不依赖模型 Key。只有在启问内使用原生 AI 教练对话、语义向量检索或快模型蒸馏时才需要配置自己的模型服务；此外也可通过 **ChatGPT MCP** 复用已有的 ChatGPT 入口。
+不需要。资料管理、PDF/Markdown 精读、学习计划、墨砚番茄钟、错题本、FSRS 记忆卡、知识星图及示例体验都不依赖模型 Key。只有在研习台内使用原生 AI 教练对话、语义向量检索或快模型蒸馏时才需要配置自己的模型服务；此外也可通过 **ChatGPT MCP** 复用已有的 ChatGPT 入口。
 </details>
 
 <details>
@@ -275,7 +248,7 @@ cd frontend && npm install && npm run dev
 
 ## 文档与贡献
 
-这是独立发布的源码仓库，沿用 Maieutor 的 MIT 许可证。自部署请使用上面的源码构建步骤。
+这是独立发布的源码仓库，采用 MIT 许可证。自部署请使用上面的源码构建步骤。
 
 - [文档总导航](docs/README.md) · [技术基线](docs/technical.md) · [部署指南](docs/deployment.md) · [安全说明](docs/security.md) · [贡献指南](CONTRIBUTING.md)
 - Windows 本地一键启动请查看 [启动指南](启动指南.md)。
@@ -286,5 +259,3 @@ cd frontend && npm install && npm run dev
 ## 许可证
 
 本项目基于 [MIT License](LICENSE) 开源：在保留版权和许可证声明的前提下，你可以自由使用、修改、复制、分发及用于商业用途，且不强制要求公开基于网络服务所做的修改。
-
-> **名字的由来**：「启」源自《论语》“不愤不启，不悱不发”；**Maieutor** 源自苏格拉底的产婆术（*maieutics*）——不直接把结论塞给你，而是用恰到好处的追问，帮助你把知识真正想明白。

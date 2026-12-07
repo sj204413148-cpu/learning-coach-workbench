@@ -177,7 +177,7 @@ async def write_zip(db, user_id: int, destination: Path) -> tuple[int, dict]:
     }
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
         archive.writestr("README.txt", (
-            "启问 Maieutor 数据导出 / Your account data export\n"
+            "研习台 数据导出 / Your account data export\n"
             "data: database records (JSON Lines), notes: Markdown files\n"
             "files/materials: original uploads; files/images: your images\n"
             "不包含系统密码、登录令牌和 API Key。\n"

@@ -40,7 +40,7 @@ export function PrivacyPage() {
   return (
     <main style={{ maxWidth: 780, margin: '0 auto', padding: '52px 24px', lineHeight: 1.8 }}>
       <Link to={isAuthenticated ? '/today' : '/login'} style={{ display: 'inline-block', marginBottom: 28 }}>
-        ← {tr('返回启问')}
+        ← {tr('返回研习台')}
       </Link>
       {state.status === 'loading' ? (
         <div role="status" aria-label={tr('正在加载隐私说明…')} style={{ display: 'grid', gap: 14 }}>

@@ -127,7 +127,7 @@ AI_STAGES = [
         "objective": "把自述、代码、可复现实验严格分离",
         "exit_criteria": "完成两次项目讲解，提供能复核的测试与迁移依据",
         "nodes": [
-            node("project-defense", "投标系统与启问项目答辩",
+            node("project-defense", "投标系统与研习台项目答辩",
                  aliases=("项目答辩", "面试复盘"),
                  why="简历写了什么就要能说出数据流、权衡和局限",
                  criterion="独立进行 5–10 分钟演示并回答至少三次追问", action="practice"),

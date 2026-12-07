@@ -215,7 +215,7 @@ export function Sidebar({ ready, inert, mobile = false }: { ready: boolean; iner
     >
       <div className={s.brandRow}>
         {mobile && <RDialog.Title className="mx-visually-hidden">主导航</RDialog.Title>}
-        <button type="button" className={s.brandLink} onClick={() => go('/today')} aria-label="启问首页">
+        <button type="button" className={s.brandLink} onClick={() => go('/today')} aria-label="研习台首页">
           <Wordmark compact={collapsed} tile={28} variant="sidebar" />
         </button>
         <span className={`${s.brandToggle} ${s.desktopOnly}`}>

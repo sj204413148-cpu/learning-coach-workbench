@@ -23,7 +23,7 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.mocked(getPublicSystemConfig).mockResolvedValue({
-    app_name: '启问', source_code_url: '', license: 'MIT', registration_mode: 'open', first_user: false,
+    app_name: '研习台', source_code_url: '', license: 'MIT', registration_mode: 'open', first_user: false,
   })
   vi.mocked(checkPasswordReset).mockResolvedValue({ valid: true, username: 'learner' })
   useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: false })
@@ -60,7 +60,7 @@ async function render(element: React.ReactNode, entry = '/login') {
 
 it('hides registration when closed and displays the self-hosted reset fallback', async () => {
   vi.mocked(getPublicSystemConfig).mockResolvedValue({
-    app_name: '启问', source_code_url: '', license: 'MIT', registration_mode: 'closed', first_user: false,
+    app_name: '研习台', source_code_url: '', license: 'MIT', registration_mode: 'closed', first_user: false,
   })
   await render(<LoginPage />)
   expect(host.textContent).toContain('这个站点暂未开放注册')
@@ -73,7 +73,7 @@ it('hides registration when closed and displays the self-hosted reset fallback',
 
 it('shows first admin onboarding even in closed mode', async () => {
   vi.mocked(getPublicSystemConfig).mockResolvedValue({
-    app_name: '启问', source_code_url: '', license: 'MIT', registration_mode: 'closed', first_user: true,
+    app_name: '研习台', source_code_url: '', license: 'MIT', registration_mode: 'closed', first_user: true,
   })
   await render(<LoginPage />)
   const register = [...host.querySelectorAll('button')].find(x => x.textContent === '注册')
@@ -84,7 +84,7 @@ it('shows first admin onboarding even in closed mode', async () => {
 
 it('fills invitation mode and displays the required invite field', async () => {
   vi.mocked(getPublicSystemConfig).mockResolvedValue({
-    app_name: '启问', source_code_url: '', license: 'MIT', registration_mode: 'invite', first_user: false,
+    app_name: '研习台', source_code_url: '', license: 'MIT', registration_mode: 'invite', first_user: false,
   })
   await render(<LoginPage />, '/login?invite=ABCD-EFGH-JKMN')
   expect(host.querySelector('input[name="invite"]')).not.toBeNull()

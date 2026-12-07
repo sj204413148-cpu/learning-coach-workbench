@@ -50,7 +50,7 @@ class EmailAccountTests(unittest.IsolatedAsyncioTestCase):
         app.dependency_overrides[get_db] = override
         self.patches = [
             patch.object(settings, "SMTP_HOST", "127.0.0.1"),
-            patch.object(settings, "SMTP_FROM", "Maieutor <no-reply@example.com>"),
+            patch.object(settings, "SMTP_FROM", "Study Workbench <no-reply@example.com>"),
             patch.object(settings, "SMTP_SECURITY", "none"),
             patch.object(settings, "PUBLIC_BASE_URL", "https://maieutor.example.test"),
             patch.object(settings, "EMAIL_RESET_TOKEN_MINUTES", 30),

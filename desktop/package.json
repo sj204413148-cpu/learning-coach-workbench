@@ -19,11 +19,11 @@
   },
   "build": {
     "appId": "app.mnemox.desktop",
-    "productName": "Maieutor",
+    "productName": "Study Workbench",
     "directories": {
       "output": "../release/desktop"
     },
-    "artifactName": "Maieutor-Setup-${version}.${ext}",
+    "artifactName": "Study-Workbench-Setup-${version}.${ext}",
     "files": [
       "src/**/*",
       "package.json"
@@ -64,7 +64,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Maieutor"
+      "shortcutName": "Study Workbench"
     }
   }
 }

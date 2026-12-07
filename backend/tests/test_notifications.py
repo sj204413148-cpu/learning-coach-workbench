@@ -241,4 +241,4 @@ class ProducerTests(NotificationCase):
             manifest["latest_version"] = system_router.settings.APP_VERSION
             await self.client.get("/api/system/update-check", headers=headers)
         (row,) = await self.rows(UserNotification.user_id == uid)
-        self.assertEqual((row.kind, row.title, row.dedupe_key), ("app_update", "启问 v99.0.0 已发布", "app_update:99.0.0"))
+        self.assertEqual((row.kind, row.title, row.dedupe_key), ("app_update", "研习台 v99.0.0 已发布", "app_update:99.0.0"))
