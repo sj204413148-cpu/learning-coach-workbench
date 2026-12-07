@@ -1,0 +1,79 @@
+name: Publish Study Workbench containers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: study-workbench-container-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'sj204413148-cpu/learning-coach-workbench' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY_NAMESPACE: ghcr.io/sj204413148-cpu
+      MAIEUTOR_IMAGE_TAG: sha-${{ github.sha }}
+      MNEMOX_REVISION: ${{ github.sha }}
+      PUBLIC_BASE_URL: http://127.0.0.1:18181
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test both images
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DB_PASSWORD=$(openssl rand -hex 32)
+          export SECRET_KEY=$(openssl rand -hex 32)
+          export AI_KEY_ENCRYPTION_SECRET=$(openssl rand -hex 32)
+          compose=(docker compose -p study-workbench-container-smoke -f docker-compose.yml -f docker-compose.prebuilt.yml -f docker-compose.public.yml)
+          cleanup() {
+            local status=$?
+            if (( status != 0 )); then
+              "${compose[@]}" ps -a || true
+              "${compose[@]}" logs --no-color --tail=100 backend frontend db || true
+            fi
+            "${compose[@]}" down -v --remove-orphans || true
+          }
+          trap cleanup EXIT
+          "${compose[@]}" build --pull backend frontend
+          "${compose[@]}" pull db backend-volume-init
+          "${compose[@]}" up -d --no-build --pull never
+          ready=false
+          for attempt in {1..36}; do
+            if curl -fsS --max-time 5 "$PUBLIC_BASE_URL/health" 2>/dev/null | jq -e '.status == "ok"' >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 5
+          done
+          test "$ready" = true
+          homepage=$(curl -fsS --max-time 10 "$PUBLIC_BASE_URL/")
+          grep -q '研习台' <<< "$homepage"
+          status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$PUBLIC_BASE_URL/api/auth/me")
+          test "$status" = 401
+          for service in backend frontend; do
+            docker image inspect "$REGISTRY_NAMESPACE/maieutor-$service:$MAIEUTOR_IMAGE_TAG" --format '{{.Os}}/{{.Architecture}} {{.Id}}'
+          done
+      - name: Push the tested images to GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          for service in backend frontend; do
+            image="$REGISTRY_NAMESPACE/maieutor-$service"
+            docker push "$image:$MAIEUTOR_IMAGE_TAG"
+          done
+          for service in backend frontend; do
+            image="$REGISTRY_NAMESPACE/maieutor-$service"
+            docker tag "$image:$MAIEUTOR_IMAGE_TAG" "$image:latest"
+            docker push "$image:latest"
+            docker buildx imagetools inspect "$image:latest"
+          done
