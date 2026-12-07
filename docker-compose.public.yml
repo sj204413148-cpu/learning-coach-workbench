@@ -1,0 +1,23 @@
+# Public deployment (set PUBLIC_BASE_URL). Caddy runs on the host, so the
+# frontend is published only on loopback and remains unreachable directly
+# from the public internet.
+services:
+  backend:
+    environment:
+      CORS_ORIGINS: '["${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL for public deployment}"]'
+      # Requests reach the backend through Caddy and the frontend Nginx
+      # proxy. The backend itself has no public port, so two forwarded hops
+      # are the trusted public deployment boundary.
+      TRUST_PROXY_HEADERS: "true"
+      TRUSTED_PROXY_HOPS: "2"
+      # OAuth issuer and MCP resource origin; MCP itself is switched on with MCP_ENABLED in .env.
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL for public deployment}"
+      # Lock sensitive credential/account mutations on the shared showcase demo account.
+      LOCKED_DEMO_USERNAMES: "test"
+      PUBLIC_DEMO_LOGIN_USERNAME: "${PUBLIC_DEMO_LOGIN_USERNAME:-}"
+      PUBLIC_DEMO_LOGIN_PASSWORD: "${PUBLIC_DEMO_LOGIN_PASSWORD:-}"
+      PUBLIC_DEMO_ACCESS_KEY: "${PUBLIC_DEMO_ACCESS_KEY:-}"
+
+  frontend:
+    ports:
+      - "127.0.0.1:18181:80"

@@ -1,0 +1,1095 @@
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CheckCircle2, ChevronRight, FileSearch, FileUp, Folder, FolderInput, FolderPlus, FolderUp, Library, Link2, ListChecks, Loader2, MessageSquareText, RefreshCw, Search, TextSearch, Trash2, Upload, X } from 'lucide-react'
+import { useAuthStore } from '../../stores/authStore'
+import { Button, Confirm, Dialog, Empty, Field, IconButton, Input, Notice, Select, Skeleton, toast } from '../../ui'
+import { getApiErrorMessage } from '../../services/apiClient'
+import type { MaterialItem } from '../../services/materialApi'
+import { usePageChrome } from '../../app/shell/shellStore'
+import { shortDate } from '../../lib/dates'
+import {
+  ACCEPT_UPLOAD_ATTR,
+  KIND_META,
+  displayTitle,
+  filterMaterials,
+  kindOf,
+  readinessOf,
+  snippetAround,
+  sortMaterials,
+  splitHighlight,
+  type FileKind,
+  type SortKey,
+} from './materialModel'
+import {
+  FOLDER_SEP,
+  buildFolderListing,
+  extractDroppedFiles,
+  normalizeFolderPath,
+  parseMaterialPath,
+  type CollectedUploadFile,
+} from './folderDrop'
+import { MATERIAL_LIMIT, useContentSearch, useMaterialsLibrary, type UploadJob } from './useMaterials'
+import { MaterialReader } from './MaterialReader'
+import { MaterialBulkTools } from './MaterialBulkTools'
+import s from './materials.module.css'
+
+type ProjectFilter = 'all' | 'none' | number
+
+export function MaterialsPage() {
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const lib = useMaterialsLibrary()
+  const [query, setQuery] = useState('')
+  const [mode, setMode] = useState<'title' | 'content'>('title')
+  const [kind, setKind] = useState<FileKind | 'all'>('all')
+  const [project, setProject] = useState<ProjectFilter>('all')
+  const [sort, setSort] = useState<SortKey>('recent')
+  const [bulkMode, setBulkMode] = useState(false)
+  const [bulkSelected, setBulkSelected] = useState<number[]>([])
+  const [dragging, setDragging] = useState(false)
+  const [urlDialogOpen, setUrlDialogOpen] = useState(false)
+  const [urlInput, setUrlInput] = useState('')
+  const [urlTitle, setUrlTitle] = useState('')
+  const userId = useAuthStore(st => st.user?.id)
+  const customFolderKey = `mx.materials.folders.${userId ?? 'anon'}`
+  const [currentFolder, setCurrentFolder] = useState('')
+  const [customFolders, setCustomFolders] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(`mx.materials.folders.${useAuthStore.getState().user?.id ?? 'anon'}`)
+      const parsed = raw ? JSON.parse(raw) : []
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const [newFolderOpen, setNewFolderOpen] = useState(false)
+  const [newFolderName, setNewFolderName] = useState('')
+  const [movingMaterials, setMovingMaterials] = useState<MaterialItem[] | null>(null)
+  const [deletingMaterial, setDeletingMaterial] = useState<MaterialItem | null>(null)
+  const [moveCustomFolder, setMoveCustomFolder] = useState('')
+  const [draggingMaterialId, setDraggingMaterialId] = useState<number | null>(null)
+  const [dropFolderPath, setDropFolderPath] = useState<string | null>(null)
+  const [urlImporting, setUrlImporting] = useState(false)
+
+  const saveCustomFolders = (next: string[]) => {
+    const unique = Array.from(new Set(next.map(normalizeFolderPath).filter(Boolean)))
+    setCustomFolders(unique)
+    try {
+      window.localStorage.setItem(customFolderKey, JSON.stringify(unique))
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+  const fileRef = useRef<HTMLInputElement | null>(null)
+  const folderRef = useRef<HTMLInputElement | null>(null)
+  const dragDepth = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const el = folderRef.current
+    if (!el) return
+    el.setAttribute('webkitdirectory', '')
+    el.setAttribute('directory', '')
+  }, [])
+
+  const items = lib.list.data ?? []
+  const semantic = Boolean(lib.rag.data?.embedding_enabled || lib.rag.data?.rag_online)
+  const projects = lib.projects.data ?? []
+  const selectedId = Number(params.get('id')) || null
+  const selected = items.find(m => m.id === selectedId) ?? null
+
+  const select = (id: number | null) => {
+    const next = new URLSearchParams(params)
+    if (id !== selectedId) {
+      // Chapter and task belong to the previous material's learning entry.
+      next.delete('chapter')
+      next.delete('task')
+    }
+    if (id == null) next.delete('id')
+    else next.set('id', String(id))
+    setParams(next, { replace: id != null && selectedId != null })
+  }
+
+  // Desktop: open the newest material by default so the reader is never blank.
+  useEffect(() => {
+    if (selectedId == null && items.length > 0 && window.matchMedia('(min-width: 821px)').matches) {
+      const next = new URLSearchParams(params)
+      next.set('id', String(sortMaterials(items, 'recent')[0].id))
+      setParams(next, { replace: true })
+    }
+  }, [items.length, selectedId])
+
+  // /materials?upload=1 (from 今天 / onboarding) opens the file picker.
+  useEffect(() => {
+    if (params.get('upload') !== '1') return
+    const next = new URLSearchParams(params)
+    next.delete('upload')
+    setParams(next, { replace: true })
+    requestAnimationFrame(() => fileRef.current?.click())
+  }, [])
+
+  const shown = useMemo(
+    () => sortMaterials(filterMaterials(items, { query: mode === 'title' ? query : '', kind, projectId: project }), sort),
+    [items, query, mode, kind, project, sort],
+  )
+  const search = useContentSearch(query, mode === 'content')
+  const toggleBulkSelected = (id: number, checked: boolean) => {
+    setBulkSelected(current => {
+      if (!checked) return current.filter(value => value !== id)
+      if (current.includes(id)) return current
+      return [...current, id]
+    })
+  }
+
+  const kinds = useMemo(() => {
+    const present = new Set(items.map(m => kindOf(m)))
+    return (Object.keys(KIND_META) as FileKind[]).filter(k => present.has(k))
+  }, [items])
+
+  usePageChrome({
+    title: '资料库',
+    bare: true,
+    actions: (
+      <>
+        <Button size="sm" variant="ghost" icon={<FolderPlus />} onClick={() => setNewFolderOpen(true)}>
+          新建文件夹
+        </Button>
+        <Button size="sm" variant="ghost" icon={<Link2 />} onClick={() => setUrlDialogOpen(true)}>
+          网址导入
+        </Button>
+        <Button size="sm" variant="ghost" icon={<FolderUp />} onClick={() => folderRef.current?.click()}>
+          上传文件夹
+        </Button>
+        <Button size="sm" variant="secondary" icon={<Upload />} onClick={() => fileRef.current?.click()}>
+          上传资料
+        </Button>
+      </>
+    ),
+  })
+
+  const submitUrlImport = async () => {
+    const clean = urlInput.trim()
+    if (!clean || urlImporting) return
+    setUrlImporting(true)
+    try {
+      const id = await lib.importUrl(clean, urlTitle.trim() || undefined)
+      if (!mountedRef.current) return
+      setUrlDialogOpen(false)
+      setUrlInput('')
+      setUrlTitle('')
+      if (id) select(id)
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, '网页导入失败，请检查地址是否为可公开访问的 HTTP/HTTPS 网页'))
+    } finally {
+      if (mountedRef.current) setUrlImporting(false)
+    }
+  }
+
+  const handleFiles = async (files: FileList | Array<File | CollectedUploadFile> | null) => {
+    if (!files || files.length === 0) return
+    const landed = await lib.upload(Array.from(files), true, currentFolder)
+    if (mountedRef.current && landed.length > 0) select(landed[0])
+  }
+
+  const handleRetryUpload = async (id: string) => {
+    const landed = await lib.retryUpload(id)
+    if (mountedRef.current && landed.length > 0) select(landed[0])
+  }
+
+  const handleRetryFailedBatch = async () => {
+    const landed = await lib.retryFailedBatch()
+    if (mountedRef.current && landed.length > 0) select(landed[0])
+  }
+
+  const createFolder = () => {
+    const clean = normalizeFolderPath(newFolderName)
+    if (!clean) return
+    const fullPath = currentFolder ? `${currentFolder}${FOLDER_SEP}${clean}` : clean
+    saveCustomFolders([...customFolders, fullPath])
+    setNewFolderName('')
+    setNewFolderOpen(false)
+    setCurrentFolder(fullPath)
+    toast.success(`已新建文件夹「${clean}」`)
+  }
+
+  const removeCustomFolder = (path: string) => {
+    saveCustomFolders(customFolders.filter(f => f !== path && !f.startsWith(`${path}${FOLDER_SEP}`)))
+    if (currentFolder === path) setCurrentFolder('')
+  }
+
+  const handleDropMaterialToFolder = async (materialId: number, targetFolder: string) => {
+    const item = items.find(m => m.id === materialId)
+    if (!item) return
+    try {
+      await lib.moveToFolder(item, targetFolder)
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, '移动资料失败'))
+    }
+  }
+
+  const onDragEnter = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    dragDepth.current += 1
+    setDragging(true)
+  }
+  const onDragLeave = () => {
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault()
+    dragDepth.current = 0
+    setDragging(false)
+    void extractDroppedFiles(e.dataTransfer).then(collected => handleFiles(collected))
+  }
+
+  const filtered = query.trim().length > 0 || kind !== 'all' || project !== 'all'
+  const folderView = useMemo(
+    () => buildFolderListing(shown, currentFolder, customFolders),
+    [shown, currentFolder, customFolders],
+  )
+  const useHierarchy = mode === 'title' && !filtered
+  const visibleFiles = useHierarchy ? folderView.files : shown
+
+  return (
+    <div
+      className={s.root}
+      data-open={selected ? true : undefined}
+      onDragEnter={onDragEnter}
+      onDragOver={e => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      <input
+        ref={fileRef}
+        type="file"
+        multiple
+        accept={ACCEPT_UPLOAD_ATTR}
+        hidden
+        onChange={e => {
+          void handleFiles(e.target.files)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={folderRef}
+        type="file"
+        multiple
+        hidden
+        onChange={e => {
+          void handleFiles(e.target.files)
+          e.target.value = ''
+        }}
+      />
+
+      <aside
+        className={s.shelf}
+        aria-label="资料列表"
+        style={{ position: 'relative' }}
+      >
+        <div className={s.shelfHead}>
+          <div className={s.shelfTitleRow}>
+            <h1 className={s.shelfTitle}>资料库</h1>
+            <span className={s.shelfCount}>{items.length}</span>
+            <span className={s.shelfTitleEnd}>
+              <IconButton label="刷新资料列表" size="sm" onClick={() => void lib.refresh()}>
+                <RefreshCw />
+              </IconButton>
+              <IconButton label={mode === 'title' ? '改为搜正文' : '改为搜标题'} size="sm" active={mode === 'content'} onClick={() => setMode(m => (m === 'title' ? 'content' : 'title'))}>
+                {mode === 'content' ? <TextSearch /> : <FileSearch />}
+              </IconButton>
+            </span>
+          </div>
+          <Input
+            size="sm"
+            prefix={<Search />}
+            placeholder={mode === 'content' ? '在所有资料的正文里搜索' : '按标题筛选'}
+            aria-label={mode === 'content' ? '搜索资料正文' : '按标题筛选资料'}
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            suffix={
+              query ? (
+                <IconButton label="清除" size="sm" noTooltip onClick={() => setQuery('')}>
+                  <X />
+                </IconButton>
+              ) : undefined
+            }
+          />
+          {mode === 'title' ? (
+            items.length > 0 && (
+              <div className={s.filters}>
+                <Select
+                  size="sm"
+                  ariaLabel="文件类型"
+                  value={kind}
+                  onValueChange={v => setKind(v as FileKind | 'all')}
+                  options={[{ value: 'all', label: '全部类型' }, ...kinds.map(k => ({ value: k, label: KIND_META[k].label }))]}
+                />
+                <Select
+                  size="sm"
+                  ariaLabel="项目"
+                  value={String(project)}
+                  onValueChange={v => setProject(v === 'all' || v === 'none' ? v : Number(v))}
+                  options={[
+                    { value: 'all', label: '全部项目' },
+                    ...projects.filter(p => !p.is_archived).map(p => ({ value: String(p.id), label: p.name })),
+                    { value: 'none', label: '未归入项目' },
+                  ]}
+                />
+                <Select
+                  size="sm"
+                  ariaLabel="排序"
+                  value={sort}
+                  onValueChange={v => setSort(v as SortKey)}
+                  options={[
+                    { value: 'recent', label: '最近加入' },
+                    { value: 'title', label: '按标题' },
+                  ]}
+                />
+              </div>
+            )
+          ) : (
+            <div className={s.modeRow}>
+              <span>按意思和关键词检索正文。</span>
+              <button type="button" onClick={() => setMode('title')}>
+                回到列表
+              </button>
+            </div>
+          )}
+        </div>
+
+        {items.length > 0 && mode === 'title' && (
+          <div className={s.bulkEntry}>
+            <button type="button" aria-pressed={bulkMode} onClick={() => {
+              setBulkMode(value => !value)
+              setBulkSelected([])
+            }}>
+              <ListChecks size={15} /> {bulkMode ? '收起批量操作' : '批量操作'}
+            </button>
+          </div>
+        )}
+        {bulkMode && mode === 'title' && (
+          <MaterialBulkTools
+            selectedIds={bulkSelected}
+            visibleIds={visibleFiles.map(m => m.id)}
+            onToggleMode={() => {
+              setBulkMode(false)
+              setBulkSelected([])
+            }}
+            onSelectVisible={() => setBulkSelected(visibleFiles.map(m => m.id))}
+            onClear={() => setBulkSelected([])}
+            onRequestMove={() => {
+              const targets = items.filter(m => bulkSelected.includes(m.id))
+              if (targets.length) {
+                setMovingMaterials(targets)
+                setMoveCustomFolder('')
+              }
+            }}
+            onBatchDelete={async ids => {
+              await lib.removeMany(ids)
+              if (selected && ids.includes(selected.id)) select(null)
+              setBulkSelected([])
+            }}
+          />
+        )}
+        <div className={s.shelfScroll}>
+          {lib.uploads.length > 0 && (
+            <Uploads
+              jobs={lib.uploads}
+              onDismiss={lib.dismissUpload}
+              onRetry={id => void handleRetryUpload(id)}
+            />
+          )}
+
+          {mode === 'content' ? (
+            <ContentResults query={query} search={search} onOpen={id => select(id)} />
+          ) : lib.list.isLoading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 8px' }} aria-busy="true" aria-label="正在加载资料">
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '36px 1fr', gap: 12 }}>
+                  <Skeleton width={36} height={44} radius={5} />
+                  <div>
+                    <Skeleton width="80%" height={14} />
+                    <Skeleton width="45%" height={11} style={{ marginTop: 8 }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : lib.list.isError ? (
+            <div style={{ padding: '0 8px' }}>
+              <Notice tone="danger" title="资料没能加载" actions={<Button size="sm" onClick={() => void lib.refresh()}>重试</Button>}>
+                暂时连不上服务器，请稍后重试。
+              </Notice>
+            </div>
+          ) : items.length === 0 ? (
+            <Empty
+              icon={<Library />}
+              title="资料库还是空的"
+              body="上传课本、讲义或自己的笔记。教练回答时会引用其中的原文，还能按章节帮你排学习计划。"
+              actions={
+                <>
+                  <Button variant="primary" icon={<FileUp />} onClick={() => fileRef.current?.click()}>
+                    上传资料或 ZIP
+                  </Button>
+                  <Button variant="secondary" icon={<FolderUp />} onClick={() => folderRef.current?.click()}>
+                    选择文件夹
+                  </Button>
+                  <Button variant="ghost" icon={<Link2 />} onClick={() => setUrlDialogOpen(true)}>
+                    网址导入
+                  </Button>
+                </>
+              }
+            />
+          ) : !useHierarchy && shown.length === 0 ? (
+            <Empty
+              icon={<Search />}
+              title="没有符合条件的资料"
+              body={query ? '标题里没有这个词。想找正文里的内容，可以切换到正文搜索。' : '换一个筛选条件看看。'}
+              actions={
+                <>
+                  {query && (
+                    <Button size="sm" variant="secondary" icon={<TextSearch />} onClick={() => setMode('content')}>
+                      搜正文
+                    </Button>
+                  )}
+                  {filtered && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setQuery('')
+                        setKind('all')
+                        setProject('all')
+                      }}
+                    >
+                      清除筛选
+                    </Button>
+                  )}
+                </>
+              }
+            />
+          ) : (
+            <>
+              {useHierarchy && currentFolder && (
+                <nav className={s.breadcrumbs} aria-label="文件夹路径">
+                  {folderView.breadcrumbs.map((crumb, idx) => {
+                    const isLast = idx === folderView.breadcrumbs.length - 1
+                    return (
+                      <span key={crumb.path || '__root__'} className={s.crumbItem}>
+                        {idx > 0 && <ChevronRight size={12} aria-hidden="true" />}
+                        <button
+                          type="button"
+                          className={s.crumbBtn}
+                          data-active={isLast || undefined}
+                          data-drop={dropFolderPath === crumb.path || undefined}
+                          onClick={() => setCurrentFolder(crumb.path)}
+                          onDragOver={e => {
+                            if (draggingMaterialId == null) return
+                            e.preventDefault()
+                            setDropFolderPath(crumb.path)
+                          }}
+                          onDragLeave={() => setDropFolderPath(null)}
+                          onDrop={e => {
+                            if (draggingMaterialId == null) return
+                            e.preventDefault()
+                            e.stopPropagation()
+                            const id = draggingMaterialId
+                            setDraggingMaterialId(null)
+                            setDropFolderPath(null)
+                            void handleDropMaterialToFolder(id, crumb.path)
+                          }}
+                        >
+                          {crumb.label}
+                        </button>
+                      </span>
+                    )
+                  })}
+                </nav>
+              )}
+
+              {useHierarchy && folderView.subfolders.length > 0 && (
+                <ul className={s.folderList} aria-label="文件夹列表">
+                  {folderView.subfolders.map(folder => (
+                    <li
+                      key={folder.path}
+                      className={s.folderRow}
+                      data-drop={dropFolderPath === folder.path || undefined}
+                      onDragOver={e => {
+                        if (draggingMaterialId == null) return
+                        e.preventDefault()
+                        setDropFolderPath(folder.path)
+                      }}
+                      onDragLeave={() => setDropFolderPath(null)}
+                      onDrop={e => {
+                        if (draggingMaterialId == null) return
+                        e.preventDefault()
+                        e.stopPropagation()
+                        const id = draggingMaterialId
+                        setDraggingMaterialId(null)
+                        setDropFolderPath(null)
+                        void handleDropMaterialToFolder(id, folder.path)
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className={s.folderBtn}
+                        onClick={() => setCurrentFolder(folder.path)}
+                      >
+                        <Folder size={15} className={s.folderIcon} aria-hidden="true" />
+                        <span className={s.folderName}>{folder.name}</span>
+                        <span className={s.folderCount}>{folder.count} 份</span>
+                        <ChevronRight size={14} className={s.folderChevron} aria-hidden="true" />
+                      </button>
+                      {folder.isCustom && (
+                        <button
+                          type="button"
+                          className={s.folderRemoveBtn}
+                          aria-label={'删除空文件夹 ' + folder.name}
+                          title="删除空文件夹"
+                          onClick={() => removeCustomFolder(folder.path)}
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {visibleFiles.length > 0 ? (
+                <ul className={s.shelfList}>
+                  {visibleFiles.map(m => (
+                    <li
+                      key={m.id}
+                      className={bulkMode ? s.bulkItem : s.fileItemRow}
+                      draggable={!bulkMode}
+                      data-dragging={draggingMaterialId === m.id || undefined}
+                      onDragStart={e => {
+                        if (bulkMode) return
+                        setDraggingMaterialId(m.id)
+                        e.dataTransfer.effectAllowed = 'move'
+                        e.dataTransfer.setData('text/plain', String(m.id))
+                      }}
+                      onDragEnd={() => {
+                        setDraggingMaterialId(null)
+                        setDropFolderPath(null)
+                      }}
+                    >
+                      {bulkMode && (
+                        <label className={s.bulkPick} title={'选择 ' + displayTitle(m.title)}>
+                          <input
+                            type="checkbox"
+                            aria-label={'选择资料：' + displayTitle(m.title)}
+                            checked={bulkSelected.includes(m.id)}
+                            onChange={event => toggleBulkSelected(m.id, event.target.checked)}
+                          />
+                        </label>
+                      )}
+                      <Book
+                        material={m}
+                        label={useHierarchy ? parseMaterialPath(m.title).name : displayTitle(m.title)}
+                        semantic={semantic}
+                        current={m.id === selected?.id}
+                        onOpen={() => select(m.id)}
+                      />
+                      {!bulkMode && (
+                        <span className={s.fileRowActions}>
+                          <button
+                            type="button"
+                            className={s.fileRowActionBtn}
+                            aria-label={'移动资料到文件夹：' + displayTitle(m.title)}
+                            title="移动到文件夹"
+                            onClick={() => {
+                              setMovingMaterials([m])
+                              setMoveCustomFolder('')
+                            }}
+                          >
+                            <FolderInput size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className={`${s.fileRowActionBtn} ${s.fileRowActionDanger}`}
+                            aria-label={'删除资料：' + displayTitle(m.title)}
+                            title="删除资料"
+                            onClick={() => setDeletingMaterial(m)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : useHierarchy && folderView.subfolders.length === 0 ? (
+                <div className={s.folderEmpty}>
+                  <p>当前文件夹暂无资料。</p>
+                  <div className={s.folderEmptyActions}>
+                    <Button size="sm" variant="secondary" icon={<Upload size={13} />} onClick={() => fileRef.current?.click()}>
+                      上传到这里
+                    </Button>
+                    <Button size="sm" variant="ghost" icon={<FolderPlus size={13} />} onClick={() => setNewFolderOpen(true)}>
+                      新建子文件夹
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
+          {items.length >= MATERIAL_LIMIT && mode === 'title' && <p className={s.shelfNote}>只显示最近加入的 {MATERIAL_LIMIT} 份资料。</p>}
+          {items.length > 0 && mode === 'title' && <p className={s.shelfNote}>支持拖入 PDF、Word（.docx）、PPT、EPUB、Markdown、HTML 及常见文本/代码文件或 ZIP 压缩包。提取出文字后自动支持 AI 阅读与向量检索（扫描版图片 PDF 或旧版 .doc 暂无法自动向量化）。</p>}
+        </div>
+
+        {dragging && (
+          <div className={s.drop} aria-hidden>
+            <span>
+              <FileUp />
+              {currentFolder
+                ? `松开即可上传到「${currentFolder}」`
+                : '松开即可上传文件、文件夹或 ZIP（自动保留目录层级）'}
+            </span>
+          </div>
+        )}
+      </aside>
+
+      {selected ? (
+        <MaterialReader
+          key={selected.id}
+          material={selected}
+          projects={projects}
+          semanticAvailable={semantic}
+          onBack={() => select(null)}
+          onRemove={async m => {
+            await lib.remove(m)
+            select(null)
+          }}
+          onRetryIndex={lib.retryIndex}
+          onSetProjects={lib.setProjects}
+          onStartLearning={lib.startLearning}
+        />
+      ) : (
+        <section className={s.reader}>
+          <div className={s.blank}>
+            {items.length > 0 ? (
+              <Empty icon={<Library />} title="选一份资料开始读" body="读的时候可以随时问教练，或者让它按这份资料出题、排计划。" />
+            ) : (
+              <Empty
+                icon={<MessageSquareText />}
+                title="资料是教练回答的依据"
+                body="有了资料，教练的每个回答都能标出出处，你可以随时点开核对原文。"
+                actions={
+                  <Button variant="ghost" onClick={() => navigate('/')}>
+                    先去和教练聊聊
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        </section>
+      )}
+
+      <Dialog
+        open={newFolderOpen}
+        onOpenChange={open => {
+          setNewFolderOpen(open)
+          if (!open) setNewFolderName('')
+        }}
+        title={currentFolder ? `在「${currentFolder}」中新建子文件夹` : '新建资料文件夹'}
+        description="例如：Agent 学习、RAG 论文、Python 源码。可用 / 创建多级路径。"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setNewFolderOpen(false)}>
+              取消
+            </Button>
+            <Button disabled={!normalizeFolderPath(newFolderName)} onClick={createFolder}>
+              创建文件夹
+            </Button>
+          </>
+        }
+      >
+        <Input
+          autoFocus
+          placeholder="例如：Agent 学习"
+          aria-label="文件夹名称"
+          value={newFolderName}
+          onChange={e => setNewFolderName(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') createFolder()
+          }}
+        />
+      </Dialog>
+
+      <Dialog
+        open={!!movingMaterials?.length}
+        onOpenChange={open => {
+          if (!open) {
+            setMovingMaterials(null)
+            setMoveCustomFolder('')
+          }
+        }}
+        title={
+          movingMaterials && movingMaterials.length > 1
+            ? `移动选中的 ${movingMaterials.length} 份资料到文件夹`
+            : '移动到文件夹'
+        }
+        description={
+          movingMaterials && movingMaterials.length === 1
+            ? parseMaterialPath(movingMaterials[0].title).name
+            : '选择目标文件夹，或输入新文件夹名称。'
+        }
+      >
+        <div className={s.moveDialogBody}>
+          <div className={s.moveFolderList}>
+            <button
+              type="button"
+              className={s.moveFolderOption}
+              disabled={
+                !movingMaterials?.length ||
+                (movingMaterials.length === 1 && parseMaterialPath(movingMaterials[0].title).folder === '')
+              }
+              onClick={async () => {
+                if (!movingMaterials?.length) return
+                await lib.moveManyToFolder(movingMaterials, '')
+                setMovingMaterials(null)
+                setBulkSelected([])
+              }}
+            >
+              <Library size={14} aria-hidden="true" />
+              <span>资料库根目录（未分类）</span>
+            </button>
+            {folderView.allFolders.map(folderPath => (
+              <button
+                key={folderPath}
+                type="button"
+                className={s.moveFolderOption}
+                disabled={
+                  !movingMaterials?.length ||
+                  (movingMaterials.length === 1 && parseMaterialPath(movingMaterials[0].title).folder === folderPath)
+                }
+                onClick={async () => {
+                  if (!movingMaterials?.length) return
+                  await lib.moveManyToFolder(movingMaterials, folderPath)
+                  setMovingMaterials(null)
+                  setBulkSelected([])
+                }}
+              >
+                <Folder size={14} aria-hidden="true" />
+                <span>{folderPath}</span>
+              </button>
+            ))}
+          </div>
+          <div className={s.moveNewRow}>
+            <Input
+              size="sm"
+              placeholder="或输入新文件夹名，如：Agent 学习"
+              aria-label="新目标文件夹"
+              value={moveCustomFolder}
+              onChange={e => setMoveCustomFolder(e.target.value)}
+              onKeyDown={async e => {
+                if (e.key !== 'Enter' || !movingMaterials?.length) return
+                const clean = normalizeFolderPath(moveCustomFolder)
+                if (!clean) return
+                saveCustomFolders([...customFolders, clean])
+                await lib.moveManyToFolder(movingMaterials, clean)
+                setMovingMaterials(null)
+                setMoveCustomFolder('')
+                setBulkSelected([])
+              }}
+            />
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!normalizeFolderPath(moveCustomFolder)}
+              onClick={async () => {
+                if (!movingMaterials?.length) return
+                const clean = normalizeFolderPath(moveCustomFolder)
+                if (!clean) return
+                saveCustomFolders([...customFolders, clean])
+                await lib.moveManyToFolder(movingMaterials, clean)
+                setMovingMaterials(null)
+                setMoveCustomFolder('')
+                setBulkSelected([])
+              }}
+            >
+              新建并移入
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Confirm
+        open={!!deletingMaterial}
+        onOpenChange={open => {
+          if (!open) setDeletingMaterial(null)
+        }}
+        tone="danger"
+        title="删除这份资料？"
+        description={
+          deletingMaterial
+            ? `「${parseMaterialPath(deletingMaterial.title).name}」及其检索索引将被删除，无法恢复。`
+            : ''
+        }
+        confirmLabel="删除"
+        onConfirm={async () => {
+          if (!deletingMaterial) return
+          const target = deletingMaterial
+          await lib.remove(target)
+          if (selected?.id === target.id) select(null)
+          setDeletingMaterial(null)
+        }}
+      />
+
+      {lib.uploadBatch && (
+        <aside className={s.uploadProgressDock} role="status" aria-live="polite" aria-label="上传进度">
+          <div className={s.uploadProgressHead}>
+            {lib.uploadBatch.active ? (
+              <Loader2 size={15} className={s.uploadSpinner} aria-hidden="true" />
+            ) : (
+              <CheckCircle2 size={15} className={s.uploadDoneIcon} aria-hidden="true" />
+            )}
+            <strong>
+              {lib.uploadBatch.active
+                ? `正在导入 (${lib.uploadBatch.done} / ${lib.uploadBatch.total})`
+                : '导入完成'}
+            </strong>
+            {!lib.uploadBatch.active && (
+              <button
+                type="button"
+                className={s.uploadProgressClose}
+                aria-label="关闭上传进度"
+                onClick={lib.dismissUploadBatch}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          <div className={s.uploadProgressTrack}>
+            <div
+              className={s.uploadProgressFill}
+              style={{
+                width: `${
+                  lib.uploadBatch.total > 0
+                    ? Math.min(100, Math.round((lib.uploadBatch.done / lib.uploadBatch.total) * 100))
+                    : 100
+                }%`,
+              }}
+            />
+          </div>
+          <p className={s.uploadProgressMeta}>
+            {lib.uploadBatch.active && lib.uploadBatch.currentName
+              ? lib.uploadBatch.currentName
+              : [
+                  lib.uploadBatch.created > 0 ? `新增 ${lib.uploadBatch.created} 份` : '',
+                  lib.uploadBatch.duplicates > 0 ? `复用 ${lib.uploadBatch.duplicates} 份` : '',
+                  lib.uploadBatch.skipped > 0 ? `跳过 ${lib.uploadBatch.skipped} 项（非文本/图片或隐藏文件）` : '',
+                  lib.uploadBatch.failed > 0 ? `失败 ${lib.uploadBatch.failed} 项` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || lib.uploadBatch.currentName}
+          </p>
+          {!lib.uploadBatch.active && lib.uploadBatch.failedItems.length > 0 && (
+            <>
+              <ul className={s.uploadFailedList}>
+                {lib.uploadBatch.failedItems.map(item => (
+                  <li key={item.id} className={s.uploadFailedRow}>
+                    <div className={s.uploadFailedInfo}>
+                      <span className={s.uploadFailedName}>{item.name}</span>
+                      <span className={s.uploadFailedError}>{item.error}</span>
+                    </div>
+                    <IconButton label={`重试上传 ${item.name}`} size="sm" onClick={() => void handleRetryUpload(item.id)}>
+                      <RefreshCw />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+              <div className={s.uploadProgressActions}>
+                <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => void handleRetryFailedBatch()}>
+                  重试失败项（{lib.uploadBatch.failedItems.length}）
+                </Button>
+              </div>
+            </>
+          )}
+        </aside>
+      )}
+
+      <Dialog
+        open={urlDialogOpen}
+        onOpenChange={v => !urlImporting && setUrlDialogOpen(v)}
+        width={34}
+        title="从网页链接导入资料"
+        description="粘贴公开的技术文章、文档或论文网页地址，自动剪藏为 Markdown 资料并接入检索。"
+        footer={
+          <>
+            <Button variant="ghost" disabled={urlImporting} onClick={() => setUrlDialogOpen(false)}>
+              取消
+            </Button>
+            <Button variant="primary" loading={urlImporting} disabled={!urlInput.trim()} onClick={() => void submitUrlImport()}>
+              抓取并导入
+            </Button>
+          </>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <Field label="网页地址" htmlFor="material-import-url">
+            <Input
+              id="material-import-url"
+              type="url"
+              placeholder="https://example.com/article"
+              value={urlInput}
+              disabled={urlImporting}
+              onChange={e => setUrlInput(e.target.value)}
+            />
+          </Field>
+          <Field label="自定义标题" htmlFor="material-import-title" optional>
+            <Input
+              id="material-import-title"
+              placeholder="留空则自动使用网页标题"
+              value={urlTitle}
+              disabled={urlImporting}
+              onChange={e => setUrlTitle(e.target.value)}
+            />
+          </Field>
+        </div>
+      </Dialog>
+    </div>
+  )
+}
+
+function Book({
+  material,
+  label,
+  semantic,
+  current,
+  onOpen,
+}: {
+  material: MaterialItem
+  label?: string
+  semantic: boolean
+  current: boolean
+  onOpen: () => void
+}) {
+  const kind = kindOf(material)
+  const ready = readinessOf(material, semantic)
+  return (
+    <button type="button" className={s.book} aria-current={current || undefined} onClick={onOpen}>
+      <span className={s.spine} data-kind={kind} aria-hidden>
+        {KIND_META[kind].short}
+      </span>
+      <span className={s.bookText}>
+        <span className={s.bookTitle}>{label ?? displayTitle(material.title)}</span>
+        <span className={s.bookMeta}>
+          <span className={s.ready} data-tone={ready.tone}>
+            <i aria-hidden />
+            {ready.label}
+          </span>
+          <span>{shortDate(material.created_at)}</span>
+        </span>
+      </span>
+    </button>
+  )
+}
+
+function Uploads({
+  jobs,
+  onDismiss,
+  onRetry,
+}: {
+  jobs: UploadJob[]
+  onDismiss: (id: string) => void
+  onRetry: (id: string) => void
+}) {
+  return (
+    <ul className={s.shelfList} style={{ marginBottom: 8 }} aria-live="polite">
+      {jobs.map(j => (
+        <li key={j.id} className={s.uploading}>
+          <span className={s.spine} data-kind="other" aria-hidden>
+            {j.state === 'failed' ? '!' : '···'}
+          </span>
+          <span style={{ minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center', gap: 6 }}>
+            <span style={{ minWidth: 0 }}>
+              <span className={s.uploadName} style={{ display: 'block' }}>
+                {j.name}
+              </span>
+              <span className={s.uploadState} style={j.state === 'failed' ? { color: 'var(--mx-danger)' } : undefined}>
+                {j.state === 'failed' ? j.error : '正在上传并读取文字…'}
+              </span>
+            </span>
+            {j.state === 'failed' && (
+              <span className={s.uploadRowActions}>
+                {j.file && (
+                  <IconButton label="重试上传" size="sm" onClick={() => onRetry(j.id)}>
+                    <RefreshCw />
+                  </IconButton>
+                )}
+                <IconButton label="移除这条" size="sm" onClick={() => onDismiss(j.id)}>
+                  <X />
+                </IconButton>
+              </span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ContentResults({
+  query,
+  search,
+  onOpen,
+}: {
+  query: string
+  search: ReturnType<typeof useContentSearch>
+  onOpen: (id: number) => void
+}) {
+  const q = query.trim()
+  if (q.length < 2) {
+    return <p className={s.shelfNote}>输入至少两个字，在所有资料的正文里查找。结果按相关程度排列。</p>
+  }
+  if (search.isLoading) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '0 4px' }} aria-busy="true">
+        {[0, 1, 2].map(i => (
+          <Skeleton key={i} height={72} radius={10} />
+        ))}
+      </div>
+    )
+  }
+  if (search.isError) {
+    return (
+      <div style={{ padding: '0 8px' }}>
+        <Notice tone="warning" title="正文搜索暂时不可用" actions={<Button size="sm" onClick={() => void search.refetch()}>重试</Button>}>
+          可以先按标题筛选。
+        </Notice>
+      </div>
+    )
+  }
+  const hits = search.data ?? []
+  if (hits.length === 0) {
+    return <Empty icon={<TextSearch />} title="正文里没有找到" body={`没有资料提到「${q}」。换个说法试试。`} />
+  }
+  return (
+    <ul className={s.hits}>
+      {hits.map((h, i) => (
+        <li key={`${h.material_id}-${i}`}>
+          <button type="button" className={s.hit} onClick={() => onOpen(h.material_id)}>
+            <span className={s.hitTitle}>
+              <TextSearch aria-hidden />
+              {displayTitle(h.title || `资料 #${h.material_id}`)}
+            </span>
+            <p className={s.hitText}>
+              {splitHighlight(snippetAround(h.text, q), q).map((part, j) => (part.hit ? <mark key={j}>{part.text}</mark> : <span key={j}>{part.text}</span>))}
+            </p>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}

@@ -1,0 +1,836 @@
+import { apiFetch } from '../../services/apiClient'
+import type { CoachPracticeFeedback } from './PracticeFeedback'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { qk } from '../../app/queryClient'
+import { ConnectAIPanel } from '../onboarding/ConnectAIPanel'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { BookOpen, BookOpenCheck, Brain, Compass, Lightbulb, MessagesSquare, X } from 'lucide-react'
+import { BrandMark, Button, Dialog, Field, IconButton, Input, Skeleton, Textarea, toast, useSoftReveal } from '../../ui'
+import { parseConversationRouteId, getConversationPath } from '../../services/conversationRoute'
+import { listProjects, type ChatProject } from '../../services/conversationApi'
+import { getLearningFocus, type LearningFocusHook } from '../../services/coachApi'
+import { createNote, suggestNoteMetadata } from '../../services/noteApi'
+import { mergeQuoteMetadata, type QuoteDraft } from './quoteMetadata'
+import { formatMonthDay, localDay } from '../../lib/dates'
+import { getLocale, tr, trf } from '../../i18n'
+import { getCurrentStudySession } from '../../services/studySessionApi'
+import { usePageChrome } from '../../app/shell/shellStore'
+import { useAuthStore } from '../../stores/authStore'
+import { CoachPersonaGreeting, CoachPersonaName } from './CoachPersona'
+import { CoachBreakNotice } from './CoachBreakNotice'
+import { CoachDependencyNotice } from './CoachDependencyNotice'
+import { CoachTurn, UserTurn, useCoachTurnSelection } from './Turns'
+import { Composer, type ComposerHandle, type ComposerReplyQuote, type ComposerSubmit } from './Composer'
+import { SelectionPopover } from './SelectionPopover'
+import { ProjectDialog } from './ProjectDialog'
+import { ProjectWorkspace } from './ProjectWorkspace'
+import { AddQuestionSet } from './QuestionSetCard'
+import { SourceReaderPanel, type ReaderSelectionAction } from './SourceReaderPanel'
+import { createSideThread, type SideThreadItem } from '../../services/sideThreadsApi'
+import { useCompanion } from '../companion/companionStore'
+import { displayTitle } from '../materials/materialModel'
+import { WriteDraftDialog } from './WriteDraftDialog'
+import { useChatController } from './useChatController'
+import s from './coach.module.css'
+
+interface EphemeralOpeningProbe {
+  hookId?: string
+  role: 'check' | 'explore'
+  badge: string
+  title: string
+  question: string
+  evidenceLabel?: string
+  conceptName?: string | null
+}
+
+function selectBalancedHooks(hooks: LearningFocusHook[] | undefined): LearningFocusHook[] {
+  if (!hooks || hooks.length === 0) return []
+  const check = hooks.find(item => item.role === 'check')
+  const explore = hooks.find(item => item.role === 'explore')
+  return [check, explore].filter((item): item is LearningFocusHook => Boolean(item))
+}
+
+export function CoachPage() {
+  const params = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const routeId = parseConversationRouteId(params.conversationId)
+  const practice = useQuery({
+    queryKey: ['coach', 'practice-feedback', routeId],
+    queryFn: () => apiFetch<CoachPracticeFeedback[]>(`/api/learner-model/practice-feedback?conversation_id=${routeId}`),
+    enabled: !!routeId,
+  })
+  const chat = useChatController(routeId)
+  const user = useAuthStore(st => st.user)
+  const composerRef = useRef<ComposerHandle | null>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const streamRef = useRef<HTMLDivElement | null>(null)
+  const pinnedToBottom = useRef(true)
+  const [projectId, setProjectId] = useState<number | null>(() => {
+    if ((searchParams.get('probe') || searchParams.get('ask')) && !searchParams.get('project_id')) {
+      return null
+    }
+    const raw = localStorage.getItem('chat_activeProjectId')
+    return raw ? Number(raw) || null : null
+  })
+  const heroRef = useRef<HTMLDivElement | null>(null)
+  const [readerOpen, setReaderOpen] = useState(false)
+  const [readerMaterialId, setReaderMaterialId] = useState<number | null>(null)
+  const [readerPageTarget, setReaderPageTarget] = useState<{ page: number; key: number } | null>(null)
+  const [readerWidthPct, setReaderWidthPct] = useState(() => {
+    const saved = Number(localStorage.getItem('mx_chat_reader_width_pct'))
+    return Number.isFinite(saved) && saved >= 30 && saved <= 62 ? saved : 44
+  })
+  const launchSideThread = async (term: string, sourceExcerpt?: string, materialId?: number | null) => {
+    const cleanTerm = term.trim().slice(0, 120)
+    if (!cleanTerm) return
+    try {
+      const created = await createSideThread({
+        term: cleanTerm,
+        source_excerpt: sourceExcerpt?.slice(0, 1200),
+        conversation_id: routeId,
+        material_id: materialId ?? (readerOpen ? readerMaterialId : null),
+        inject_main_context: true,
+      })
+      qc.setQueryData<SideThreadItem[]>(['side-threads', routeId ?? 'none'], prev => [created, ...(prev ?? [])])
+      void qc.invalidateQueries({ queryKey: ['side-threads'] })
+      useCompanion.getState().openSideThread(created.id)
+    } catch {
+      toast.error('无法打开临时追问小窗，请稍后重试')
+    }
+  }
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const [context, setContext] = useState<string | null>(null)
+  const [replyQuotes, setReplyQuotes] = useState<ComposerReplyQuote[]>([])
+  const [focusQuote, setFocusQuote] = useState<{ id: string; nonce: number } | null>(null)
+  const [quote, setQuote] = useState<QuoteDraft | null>(null)
+  const quoteSequence = useRef(0)
+  const [connectAI, setConnectAI] = useState(false)
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false)
+  const [editingProject, setEditingProject] = useState<ChatProject | null>(null)
+  const projectsQuery = useQuery({
+    queryKey: qk.projects,
+    queryFn: listProjects,
+    enabled: !!user,
+    staleTime: 60_000,
+  })
+  const activeProject = useMemo(
+    () => (projectId !== null ? (projectsQuery.data ?? []).find(p => p.id === projectId && !p.is_archived) ?? null : null),
+    [projectId, projectsQuery.data],
+  )
+  const activeStudy = useQuery({
+    queryKey: qk.currentStudySession,
+    queryFn: getCurrentStudySession,
+    enabled: !!user,
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
+  })
+  const sessionId = activeStudy.data?.session?.id ?? null
+  const detachKey = sessionId && user
+    ? `mnemox.study-detach:${user.id}:${sessionId}:${routeId ?? 'new'}` : null
+  const [detachedKey, setDetachedKey] = useState<string | null>(null)
+  const detached = !!detachKey && (detachedKey === detachKey
+    || (routeId !== null && sessionStorage.getItem(detachKey) === '1'))
+
+  useEffect(() => {
+    if (params.conversationId !== undefined && routeId === null) navigate('/', { replace: true })
+  }, [navigate, params.conversationId, routeId])
+
+  useEffect(() => {
+    setReplyQuotes([])
+    setFocusQuote(null)
+  }, [routeId])
+
+  const appendReplyQuote = (excerpt: string) => {
+    const clean = excerpt.trim()
+    if (!clean) return
+    const existing = replyQuotes.find(item => item.excerpt === clean)
+    if (existing) {
+      setFocusQuote({ id: existing.id, nonce: Date.now() })
+      return
+    }
+    const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    setReplyQuotes(prev => [...prev.slice(-7), { id, excerpt: clean, comment: '' }])
+    setFocusQuote({ id, nonce: Date.now() })
+  }
+
+  const [activeProbe, setActiveProbe] = useState<EphemeralOpeningProbe | null>(null)
+  const [draftHasText, setDraftHasText] = useState(false)
+  const muteKey = `mx_coach_hooks_muted:${user?.id ?? 0}:${localDay()}`
+  const [hooksMuted, setHooksMuted] = useState(() => {
+    try {
+      return localStorage.getItem(muteKey) === '1'
+    } catch {
+      return false
+    }
+  })
+
+  const formatOutgoingWithQuote = (rawText: string) => {
+    const trimmed = rawText.trim()
+    const withContext = context && chat.messages.length === 0 && trimmed && !trimmed.includes(context)
+      ? `关于「${context}」：${trimmed}`
+      : trimmed
+    const blocks: string[] = []
+    if (activeProbe && chat.messages.length === 0 && trimmed) {
+      blocks.push(`> ${tr('教练开场问题')}：${activeProbe.question}`)
+    }
+    for (const item of replyQuotes) {
+      const quoted = item.excerpt
+        .split('\n')
+        .map(line => `> ${line}`)
+        .join('\n')
+      const note = item.comment.trim()
+      blocks.push(note ? `${quoted}\n\n${note}` : quoted)
+    }
+    if (withContext) blocks.push(withContext)
+    return blocks.join('\n\n')
+  }
+
+  useEffect(() => {
+    if (projectId === null) localStorage.removeItem('chat_activeProjectId')
+    else localStorage.setItem('chat_activeProjectId', String(projectId))
+  }, [projectId])
+  useEffect(() => localStorage.setItem('mx_chat_reader_width_pct', String(readerWidthPct)), [readerWidthPct])
+
+  const openReaderWithMaterial = (matId?: number | null, page?: number | null) => {
+    if (matId && matId > 0) setReaderMaterialId(matId)
+    if (page && page >= 1) setReaderPageTarget({ page, key: Date.now() })
+    setReaderOpen(true)
+  }
+
+  const startResizeReader = (startX: number) => {
+    const container = rootRef.current
+    if (!container) return
+    const totalWidth = container.getBoundingClientRect().width
+    if (totalWidth <= 0) return
+    const startPct = readerWidthPct
+    const onMove = (e: MouseEvent) => {
+      const deltaPct = ((startX - e.clientX) / totalWidth) * 100
+      setReaderWidthPct(Math.round(Math.max(30, Math.min(62, startPct + deltaPct))))
+    }
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
+
+  // A new chat launched from a sidebar project must use that project's ID.
+  // Clear the navigation hint after applying it so future plain chats do not
+  // accidentally inherit a previously selected project.
+  useEffect(() => {
+    const value = searchParams.get('project_id')
+    if (value === null || routeId !== null) return
+    if (value !== 'none' && (!/^\d+$/.test(value) || Number(value) <= 0)) return
+    setProjectId(value === 'none' ? null : Number(value))
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('project_id')
+      return next
+    }, { replace: true })
+  }, [routeId, searchParams, setSearchParams])
+
+  // Onboarding can prefill the first question without sending it.
+  useEffect(() => {
+    const draft = searchParams.get('draft')
+    if (!draft) return
+    composerRef.current?.fill(draft)
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('draft')
+      return next
+    }, { replace: true })
+  }, [searchParams, setSearchParams])
+
+  // Open right-side source reader directly via /?material_id=123&reader=1
+  useEffect(() => {
+    const wantReader = searchParams.get('reader') === '1'
+    const sourceId = Number(searchParams.get('material_id'))
+    const hasAsk = Boolean(searchParams.get('ask'))
+    if (!wantReader || hasAsk) return
+    openReaderWithMaterial(Number.isSafeInteger(sourceId) && sourceId > 0 ? sourceId : null)
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('reader')
+      next.delete('material_id')
+      return next
+    }, { replace: true })
+  }, [searchParams, setSearchParams])
+
+  // Ephemeral read-only opening probe (zero DB writes before user's first original answer): /?probe=…
+  useEffect(() => {
+    const probe = searchParams.get('probe')
+    if (!probe) return
+    if (projectId !== null && !searchParams.get('project_id')) {
+      setProjectId(null)
+      return
+    }
+    const title = searchParams.get('probe_title') || ''
+    const badge = searchParams.get('probe_badge') || tr('1 分钟回想')
+    const role = searchParams.get('probe_role') === 'explore' ? 'explore' : 'check'
+    const evidenceLabel = searchParams.get('probe_evidence') || undefined
+    const ctx = searchParams.get('context')
+    setActiveProbe({ role, badge, title, question: probe, evidenceLabel, conceptName: ctx })
+    if (ctx) setContext(ctx)
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('probe')
+      next.delete('probe_title')
+      next.delete('probe_badge')
+      next.delete('probe_role')
+      next.delete('probe_evidence')
+      next.delete('context')
+      next.delete('coach_attempt')
+      next.delete('coach_nudge')
+      return next
+    }, { replace: true })
+    composerRef.current?.focus()
+  }, [projectId, searchParams, setSearchParams])
+
+  // Handoff from other pages / command palette: prefill into composer instead of auto-sending behind the user's back.
+  const lastHandledAsk = useRef<string | null>(null)
+  useEffect(() => {
+    const ask = searchParams.get('ask')
+    if (!ask) {
+      lastHandledAsk.current = null
+      return
+    }
+    if (projectId !== null && !searchParams.get('project_id')) {
+      setProjectId(null)
+      return
+    }
+    const ctx = searchParams.get('context')
+    const askKey = `${ask}\0${ctx ?? ''}\0${searchParams.get('coach_nudge') ?? ''}\0${searchParams.get('material_id') ?? ''}`
+    if (lastHandledAsk.current === askKey) return
+    lastHandledAsk.current = askKey
+    const sourceId = Number(searchParams.get('material_id'))
+    if (Number.isSafeInteger(sourceId) && sourceId > 0 && searchParams.get('reader') === '1') {
+      openReaderWithMaterial(sourceId)
+    }
+    if (ctx) setContext(ctx)
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('ask')
+      next.delete('context')
+      next.delete('material_id')
+      next.delete('reader')
+      next.delete('coach_attempt')
+      next.delete('coach_nudge')
+      return next
+    }, { replace: true })
+    composerRef.current?.fill(ask)
+    composerRef.current?.focus()
+  }, [projectId, searchParams, setSearchParams])
+
+  const threadTitle =
+    routeId && chat.conversationTitle && chat.conversationTitle !== '新对话' && chat.conversationTitle !== 'New chat'
+      ? chat.conversationTitle
+      : null
+
+  usePageChrome({
+    title: threadTitle ?? activeProject?.name ?? '教练对话',
+    bare: true,
+    titleActions: (
+      <>
+      <CoachPersonaName />
+      <IconButton
+        label={readerOpen ? '关闭精读原文' : '打开精读原文'}
+        onClick={() => (readerOpen ? setReaderOpen(false) : openReaderWithMaterial())}
+      >
+        <BookOpen />
+      </IconButton>
+      </>
+    ),
+  })
+
+  // Stick to bottom while streaming unless the learner scrolled up.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || !pinnedToBottom.current) return
+    el.scrollTop = el.scrollHeight
+  }, [chat.messages.length, chat.streaming])
+
+  const lastAssistant = useMemo(() => {
+    for (let i = chat.messages.length - 1; i >= 0; i--) if (chat.messages[i].role === 'assistant') return i
+    return -1
+  }, [chat.messages])
+
+  const empty = chat.messages.length === 0 && !chat.busy && !chat.loadingConversation
+  const showProjectWorkspace = empty && Boolean(activeProject) && !activeProbe
+  const { target: selectionTarget, dismiss: dismissSelection } = useCoachTurnSelection(
+    streamRef,
+    !empty && !chat.loadingConversation,
+  )
+  useEffect(() => {
+    if (readerOpen) dismissSelection()
+  }, [readerOpen, dismissSelection])
+  const learningFocus = useQuery({
+    queryKey: ['coach', 'focus', user?.id],
+    queryFn: () => getLearningFocus(),
+    enabled: Boolean(user?.id) && empty && !activeProject,
+    staleTime: 20_000,
+  })
+  const visibleHooks = useMemo(
+    () => selectBalancedHooks(learningFocus.data?.starter_hooks),
+    [learningFocus.data?.starter_hooks],
+  )
+  useEffect(() => {
+    if (!empty && activeProbe) setActiveProbe(null)
+  }, [empty, activeProbe])
+  useSoftReveal(heroRef, [empty])
+
+  const openHookProbe = (hook: LearningFocusHook) => {
+    setActiveProbe({
+      hookId: hook.hook_id,
+      role: hook.role,
+      badge: hook.badge || (hook.role === 'check' ? tr('1 分钟回想') : tr('关联延展')),
+      title: hook.title,
+      question: hook.prompt_question,
+      evidenceLabel: hook.evidence_label,
+      conceptName: hook.concept_name,
+    })
+    if (hook.concept_name) setContext(hook.concept_name)
+    composerRef.current?.focus()
+  }
+
+  const muteHooksToday = () => {
+    try {
+      localStorage.setItem(muteKey, '1')
+    } catch { /* ignore */ }
+    setHooksMuted(true)
+  }
+
+  const beginQuote = (content: string, context?: string) => {
+    const version = ++quoteSequence.current
+    setQuote({
+      title: trf('对话摘录 {0}', [formatMonthDay(localDay())]),
+      content, tags: ['对话摘录'], saving: false,
+      metadataLoading: true, titleEdited: false, tagsEdited: false,
+    })
+    void suggestNoteMetadata(content, context).then(suggested => {
+      if (version === quoteSequence.current)
+        setQuote(prev => prev ? mergeQuoteMetadata(prev, suggested) : null)
+    }).catch(() => setQuote(prev => prev && version === quoteSequence.current ? { ...prev, metadataLoading: false } : prev))
+  }
+
+  const saveQuote = async () => {
+    if (!quote) return
+    if (!quote.title.trim() || !quote.content.trim()) {
+      toast.warning('标题和内容都不能为空')
+      return
+    }
+    setQuote({ ...quote, saving: true })
+    const created = await createNote({
+      title: quote.title.trim(), content: quote.content.trim(), note_type: 'summary',
+      tags: quote.tags.map(t => t.trim()).filter(Boolean).slice(0, 8),
+    })
+    if (created) {
+      toast.success('已摘录到笔记', { actions: [{ label: '打开笔记', onClick: () => navigate('/notes') }] })
+      setQuote(null)
+    } else {
+      toast.error('创建笔记失败，请稍后重试')
+      setQuote(q => (q ? { ...q, saving: false } : q))
+    }
+  }
+
+  const formatSelectionPrefix = ({ text, material, page }: ReaderSelectionAction) => {
+    const title = displayTitle(material.title)
+    const loc = page ? `（第 ${page} 页）` : ''
+    return `关于《${title}》${loc}的这段原文：\n> ${text}\n\n`
+  }
+
+  const effectiveProjectId = showProjectWorkspace && activeProject ? activeProject.id : projectId
+  const buildSendOptions = (v: ComposerSubmit) => ({
+    images: v.images,
+    providerName: v.providerName,
+    model: v.model,
+    webSearch: v.webSearch,
+    skillId: v.skillId,
+    projectId: effectiveProjectId,
+    materialIds: readerOpen && readerMaterialId ? [readerMaterialId] : undefined,
+    excludeStudySession: detached,
+  })
+  const sharedComposerProps = {
+    userId: user?.id,
+    conversationId: routeId,
+    busy: chat.busy || chat.writeBusy,
+    streaming: chat.busy,
+    onStop: chat.stop,
+    queue: chat.queue.map(item => ({ id: item.id, text: item.text, images: item.opts.images })),
+    queuePaused: chat.queuePaused,
+    onEnqueue: (v: ComposerSubmit) => {
+      const ok = chat.enqueue(formatOutgoingWithQuote(v.text), buildSendOptions(v))
+      if (ok && replyQuotes.length > 0) setReplyQuotes([])
+      return ok
+    },
+    onSteer: async (v: ComposerSubmit) => {
+      const ok = await chat.steer(formatOutgoingWithQuote(v.text), buildSendOptions(v))
+      if (ok && replyQuotes.length > 0) setReplyQuotes([])
+      return ok
+    },
+    onSteerQueued: (id: string) => void chat.steerQueued(id),
+    onPromoteQueued: chat.promoteQueued,
+    onRemoveQueued: chat.removeQueued,
+    onResumeQueue: chat.resumeQueue,
+    onClearQueue: chat.clearQueue,
+    quotes: replyQuotes,
+    focusQuote,
+    onUpdateQuoteComment: (id: string, comment: string) =>
+      setReplyQuotes(prev => prev.map(item => (item.id === id ? { ...item, comment } : item))),
+    onRemoveQuote: (id: string) => setReplyQuotes(prev => prev.filter(item => item.id !== id)),
+    onClearQuotes: () => setReplyQuotes([]),
+    context: context ? { label: context, onRemove: () => setContext(null) } : null,
+    onDraftChange: setDraftHasText,
+    onImportRoadmap: (text: string) => navigate('/roadmap', { state: { roadmapOutline: text } }),
+    onSubmit: async (v: ComposerSubmit) => {
+      const ok = await chat.sendDraft(formatOutgoingWithQuote(v.text), buildSendOptions(v))
+      if (ok) {
+        if (replyQuotes.length > 0) setReplyQuotes([])
+        if (activeProbe) setActiveProbe(null)
+      }
+      return ok
+    },
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className={s.root}
+      data-reader={readerOpen ? 'open' : undefined}
+      style={{ '--mx-reader-width': `${readerWidthPct}%` } as CSSProperties}
+    >
+      <CoachDependencyNotice userId={user?.id} />
+
+      <section className={s.thread} data-empty={empty || undefined} aria-label="对话">
+        <div
+          ref={scrollRef}
+          className={s.scroller}
+          onScroll={e => {
+            const el = e.currentTarget
+            pinnedToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 96
+          }}
+        >
+          <CoachBreakNotice userId={user?.id} />
+          {chat.loadingConversation ? (
+            <div className={s.stream} aria-busy="true">
+              <Skeleton width="40%" height={40} radius={14} style={{ marginLeft: 'auto' }} />
+              <Skeleton height={16} style={{ marginTop: 28 }} />
+              <Skeleton height={16} width="88%" style={{ marginTop: 10 }} />
+              <Skeleton height={16} width="72%" style={{ marginTop: 10 }} />
+            </div>
+          ) : empty && activeProbe ? (
+            <div ref={heroRef} className={s.probeStage}>
+              <article className={s.openingProbe} role="region" aria-label={tr('教练开场微探针')}>
+                <header className={s.probeHead}>
+                  <span className={s.probeBadge} data-role={activeProbe.role}>{activeProbe.badge}</span>
+                  {activeProbe.evidenceLabel && <span className={s.probeEvidence}>{activeProbe.evidenceLabel}</span>}
+                  <button
+                    type="button"
+                    className={s.probeDismiss}
+                    onClick={() => {
+                      setActiveProbe(null)
+                      setContext(null)
+                    }}
+                  >
+                    <X size={13} aria-hidden />
+                    {tr('直接自由聊')}
+                  </button>
+                </header>
+                <p className={s.probeQuestion}>{activeProbe.question}</p>
+                <p className={s.probeHint}>{tr('在下方直接写下你的想法或猜测，提交后才会开始对话。')}</p>
+              </article>
+            </div>
+          ) : showProjectWorkspace && activeProject ? (
+            <ProjectWorkspace
+              project={activeProject}
+              onOpenConversation={id => navigate(getConversationPath(id))}
+              onEditProject={() => {
+                setEditingProject(activeProject)
+                setProjectDialogOpen(true)
+              }}
+              onOpenReader={matId => openReaderWithMaterial(matId)}
+              onExitProject={() => setProjectId(null)}
+              composer={
+                <Composer
+                  key={`proj-${user?.id}-${activeProject.id}`}
+                  ref={composerRef}
+                  {...sharedComposerProps}
+                  placeholder={`在“${activeProject.name}”中新建聊天`}
+                />
+              }
+            />
+          ) : empty ? (
+            <div ref={heroRef} className={s.hero}>
+              <BrandMark size={36} className={s.editorialMark} />
+              <h1 className={s.heroTitle}><CoachPersonaGreeting /></h1>
+              <p className={s.heroLead}>
+                {tr('今天想弄明白什么？可直接贴一段资料或问题。')}
+              </p>
+            </div>
+          ) : (
+            <div ref={streamRef} className={s.stream} aria-live="polite" aria-busy={chat.busy}>
+              {chat.messages.map((m, i) =>
+                m.role === 'user' ? (
+                  <UserTurn key={i} message={m} disabled={chat.busy} onEdit={next => void chat.editAndResend(i, next)} />
+                ) : (
+                  <CoachTurn
+                    key={m.id ?? i}
+                    turnIndex={i}
+                    questionSets={user && m.id ? {
+                      userId: user.id, messageId: m.id, blocks: m.ui_blocks,
+                      onAppend: (text, source) => composerRef.current?.appendDraft(text, source) ?? false,
+                    } : undefined}
+                    practiceFeedback={m.turn_id ? practice.data?.filter(row => row.turn_id === m.turn_id) : undefined}
+                    content={m.content}
+                    status={m.status}
+                    failure={m.failure}
+                    failureProvider={m.failure_provider}
+                    failureModel={m.failure_model}
+                    runId={m.turn_id}
+                    conversationId={routeId}
+                    onResumed={chat.refreshConversation}
+                    memoryEvents={m.memory_events}
+                    drafts={m.drafts}
+                    last={i === lastAssistant && !chat.busy}
+                    context={(() => {
+                      const isLatest = i === lastAssistant && !chat.busy
+                      const msgConsulted = m.consulted
+                      const hasMsgConsulted = Boolean(
+                        msgConsulted?.materials?.length
+                        || msgConsulted?.notes?.length
+                        || msgConsulted?.memories?.length
+                        || msgConsulted?.web?.length
+                        || msgConsulted?.notice,
+                      )
+                      const memories = hasMsgConsulted ? (msgConsulted?.memories ?? []) : (isLatest ? chat.turn.memories : [])
+                      const notes = hasMsgConsulted ? (msgConsulted?.notes ?? []) : (isLatest ? chat.turn.notes : [])
+                      const web = hasMsgConsulted ? (msgConsulted?.web ?? []) : (isLatest ? chat.turn.web : [])
+                      const materials = hasMsgConsulted ? (msgConsulted?.materials ?? []) : (isLatest ? chat.turn.materials : [])
+                      const notice = hasMsgConsulted ? msgConsulted?.notice : (isLatest ? chat.turn.notice : undefined)
+                      const hasAnySources = Boolean(memories.length || notes.length || web.length || materials.length || notice)
+                      if (m.timeline?.length || m.process?.length || hasAnySources) {
+                        return {
+                          memories,
+                          notes,
+                          web,
+                          materials,
+                          notice,
+                          process: m.process || (isLatest ? chat.turn.process : []),
+                          timeline: m.timeline ?? (isLatest ? chat.turn.timeline : undefined),
+                          execution: m.execution ?? (isLatest ? chat.turn.execution : undefined),
+                          drafts: m.drafts || (isLatest ? chat.turn.drafts : []),
+                          stopReason: m.stop_reason ?? (isLatest ? chat.turn.stopReason : undefined),
+                        }
+                      }
+                      return isLatest ? chat.turn : undefined
+                    })()}
+                    onRegenerate={chat.busy ? undefined : () => void chat.regenerate(i)}
+                    onBranch={chat.busy ? undefined : () => void chat.branchAt(i)}
+                    onQuote={() => beginQuote(m.content, chat.messages.slice(0, i).reverse().find(turn => turn.role === 'user')?.content)}
+                    onSideAsk={(term, excerpt) => void launchSideThread(term, excerpt)}
+                    onOpenMaterial={(matId, page) => openReaderWithMaterial(matId, page)}
+                    onImportRoadmap={() => navigate('/roadmap', { state: { roadmapOutline: m.content } })}
+                    onOpenRoadmapDraft={path => navigate(path)}
+                    onConnectAI={() => setConnectAI(true)}
+                  />
+                ),
+              )}
+              {chat.busy && <CoachTurn content={chat.streaming} streaming context={chat.turn}
+                runId={chat.turn.execution?.runId} conversationId={routeId}
+                drafts={chat.turn.drafts} />}
+              <SelectionPopover
+                target={selectionTarget}
+                onComment={(_term, excerpt) => appendReplyQuote(excerpt)}
+                onSideAsk={(term, excerpt) => void launchSideThread(term, excerpt)}
+                onAddToNote={selectedText => {
+                  const idx = selectionTarget?.turnIndex
+                  const userCtx = typeof idx === 'number' && idx >= 0
+                    ? chat.messages.slice(0, idx).reverse().find(turn => turn.role === 'user')?.content
+                    : undefined
+                  beginQuote(selectedText, userCtx)
+                }}
+                onDismiss={dismissSelection}
+              />
+            </div>
+          )}
+        </div>
+
+        {sessionId && !detached && (
+          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8,
+            padding: '7px 15px', fontSize: 12, borderTop: '1px solid var(--mx-border)' }}>
+            <BookOpenCheck size={15} aria-hidden />
+            <span>{getLocale() === 'en-US'
+              ? `Studying: ${activeStudy.data?.task?.title ?? ''} · ${Math.floor((activeStudy.data?.elapsed_seconds ?? 0) / 60)} min`
+              : `正在学：${activeStudy.data?.task?.title ?? ''} · ${Math.floor((activeStudy.data?.elapsed_seconds ?? 0) / 60)} 分钟`}</span>
+            <button type="button" aria-label={getLocale() === 'en-US'
+              ? "Don't count this chat toward the session" : '这次对话不计入这段学习'}
+              title={getLocale() === 'en-US'
+                ? "Don't count this chat toward the session" : '这次对话不计入这段学习'}
+              onClick={() => {
+                if (!detachKey) return
+                if (routeId !== null) sessionStorage.setItem(detachKey, '1')
+                setDetachedKey(detachKey)
+              }} style={{ marginLeft: 'auto' }}>
+              <span aria-hidden>×</span>
+            </button>
+          </div>
+        )}
+        {routeId && chat.questionSetsAvailable && !chat.busy && !chat.writeBusy && (
+          <AddQuestionSet key={'question-set-' + routeId} conversationId={routeId} refresh={chat.refreshConversation} />
+        )}
+        {!showProjectWorkspace && (
+          <Composer
+            key={user?.id}
+            ref={composerRef}
+            {...sharedComposerProps}
+          />
+        )}
+        {empty && !activeProject && !activeProbe && !draftHasText && !hooksMuted && visibleHooks.length > 0 && (
+          <div className={s.focusHooks} aria-label={tr('可选起手问题')}>
+            <div className={s.focusHookRow}>
+              {visibleHooks.map(hook => (
+                <button
+                  key={hook.hook_id}
+                  type="button"
+                  className={s.focusHook}
+                  data-role={hook.role}
+                  onClick={() => openHookProbe(hook)}
+                >
+                  {hook.role === 'check' ? <Lightbulb size={14} aria-hidden /> : <Compass size={14} aria-hidden />}
+                  <span className={s.focusHookBody}>
+                    <span className={s.focusHookMeta}>
+                      <span>{hook.badge || (hook.role === 'check' ? tr('1 分钟回想') : tr('关联延展'))}</span>
+                      {hook.evidence_label && <span className={s.focusHookEvidence}>· {hook.evidence_label}</span>}
+                    </span>
+                    <span className={s.focusHookTitle}>{hook.title}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className={s.focusMute} onClick={muteHooksToday}>
+              {tr('今天不提问')}
+            </button>
+          </div>
+        )}
+      </section>
+
+      <ProjectDialog
+        open={projectDialogOpen}
+        project={editingProject}
+        onOpenChange={open => {
+          setProjectDialogOpen(open)
+          if (!open) setEditingProject(null)
+        }}
+        onSaved={(saved, isNew) => {
+          if (isNew) {
+            setProjectId(saved.id)
+            if (routeId !== null) navigate('/')
+          }
+        }}
+      />
+
+      {readerOpen && (
+        <div className={s.readerPane}>
+          <SourceReaderPanel
+            materialId={readerMaterialId}
+            targetPage={readerPageTarget?.page ?? null}
+            targetPageKey={readerPageTarget?.key}
+            onSelectMaterial={id => {
+              setReaderMaterialId(id)
+              setReaderPageTarget(null)
+            }}
+            onClose={() => setReaderOpen(false)}
+            onOpenInLibrary={id => navigate(id > 0 ? `/materials?id=${id}` : '/materials?upload=1')}
+            onAskSelection={payload => {
+              composerRef.current?.fill(`${formatSelectionPrefix(payload)}请帮我解释这段内容：`)
+              composerRef.current?.focus()
+            }}
+            onDeepReadSelection={payload => {
+              void chat.send(`${formatSelectionPrefix(payload)}请带我精读这段原文，拆解核心论点、隐含前提和关键术语。`, {
+                projectId,
+                materialIds: [payload.material.id],
+                skillId: 'deepread',
+                excludeStudySession: detached,
+              })
+            }}
+            onQuoteSelection={payload => {
+              const title = displayTitle(payload.material.title)
+              beginQuote(payload.text, payload.page ? `${title} 第 ${payload.page} 页` : title)
+            }}
+            onSideAskSelection={payload => {
+              const term = payload.text.length <= 48 ? payload.text : payload.text.slice(0, 48)
+              void launchSideThread(term, payload.text, payload.material.id)
+            }}
+            onQuickSkill={(skillId, material) => {
+              const title = displayTitle(material.title)
+              const prompt = skillId === 'mindmap'
+                ? `请为《${title}》生成一份结构化的核心知识思维导图，并标出最关键的阅读主干。`
+                : `请带我精读《${title}》，先梳理核心问题与论证框架，再逐层深入。`
+              void chat.send(prompt, {
+                projectId,
+                materialIds: [material.id],
+                skillId,
+                excludeStudySession: detached,
+              })
+            }}
+            onResizeStart={startResizeReader}
+          />
+        </div>
+      )}
+
+      <Dialog open={connectAI} onOpenChange={setConnectAI} title="连接 AI" width={38}>
+        <ConnectAIPanel onConnected={() => setConnectAI(false)} onSkip={() => setConnectAI(false)} />
+      </Dialog>
+
+      <WriteDraftDialog
+        draft={chat.writeDraft}
+        busy={chat.writeBusy}
+        onChange={chat.setWriteDraft}
+        onCancel={chat.cancelWrite}
+        onConfirm={() => chat.writeDraft && void chat.confirmWrite(chat.writeDraft, projectId)}
+      />
+
+      <Dialog
+        open={!!quote}
+        onOpenChange={v => !v && !quote?.saving && setQuote(null)}
+        width={38}
+        title="摘录到笔记"
+        description="把这段回答保存成一条笔记，之后教练回答时也能引用它。"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setQuote(null)} disabled={quote?.saving}>
+              取消
+            </Button>
+            <Button variant="primary" loading={quote?.saving} onClick={() => void saveQuote()} icon={<Brain />}>
+              保存为笔记
+            </Button>
+          </>
+        }
+      >
+        {quote && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Field label="标题" htmlFor="quote-title">
+              <Input id="quote-title" value={quote.title} onChange={e => setQuote({ ...quote, title: e.target.value, titleEdited: true })} />
+            </Field>
+            <Field label="标签（使用逗号分隔，最多8个）" htmlFor="quote-tags">
+              <Input id="quote-tags" value={quote.tags.join('，')} onChange={e => setQuote({
+                ...quote, tags: e.target.value.split(/[,，]/).slice(0, 8), tagsEdited: true,
+              })} />
+            </Field>
+            {quote.metadataLoading && <small role="status">正在推荐标题与标签…（可以直接修改）</small>}
+            <Field label="内容" htmlFor="quote-content">
+              <Textarea id="quote-content" reading autoGrow maxHeight={360} value={quote.content} onChange={e => setQuote({ ...quote, content: e.target.value })} />
+            </Field>
+          </div>
+        )}
+      </Dialog>
+    </div>
+  )
+}
+
+export const CoachPageIcon = MessagesSquare

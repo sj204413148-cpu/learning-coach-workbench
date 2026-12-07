@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Allow: /welcome
+Allow: /privacy
+Disallow: /api/
+Disallow: /oauth/
+Disallow: /reset-password
+Disallow: /verify-email
