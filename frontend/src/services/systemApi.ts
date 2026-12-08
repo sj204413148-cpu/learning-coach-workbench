@@ -21,7 +21,11 @@ export interface DemoPrefillCredentials {
 }
 
 export async function getPublicSystemConfig(): Promise<PublicSystemConfig> {
-  return await apiFetch<PublicSystemConfig>('/api/system/public-config')
+  return await apiFetch<PublicSystemConfig>('/api/system/public-config', {
+    signal: AbortSignal.timeout(8000),
+    quiet: true,
+    authRedirect: false,
+  })
 }
 
 export async function fetchDemoPrefill(code: string): Promise<DemoPrefillCredentials> {

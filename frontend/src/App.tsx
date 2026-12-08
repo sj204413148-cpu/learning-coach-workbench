@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { Spinner, Toaster, TooltipProvider, toast } from './ui'
-import { queryClient } from './app/queryClient'
+import { clearAccountCache, queryClient } from './app/queryClient'
 import { AppShell } from './app/shell/AppShell'
 import { useUpdateCheck } from './app/shell/globalBehaviours'
 import { useNewVersionPrompt } from './app/useNewVersionPrompt'
@@ -131,7 +131,7 @@ function App() {
       void refreshPomodoroRecords()
     } else {
       syncEngine.stop()
-      queryClient.clear()
+      clearAccountCache()
     }
     return () => syncEngine.stop()
   }, [isAuthenticated, userId, refreshPomodoroRecords])

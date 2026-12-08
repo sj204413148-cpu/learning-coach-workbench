@@ -58,7 +58,7 @@ async function render(element: React.ReactNode, entry = '/login') {
   }
 }
 
-it('keeps registration hidden without flashing a closed message while loading', async () => {
+it('opens the registration tab while loading and waits for permission before showing the form', async () => {
   const config = { app_name: '研习台', source_code_url: '', license: 'MIT', registration_mode: 'open' as const }
   let finish!: (value: typeof config) => void
   vi.mocked(getPublicSystemConfig).mockReturnValueOnce(new Promise<typeof config>(resolve => { finish = resolve }))
@@ -66,8 +66,13 @@ it('keeps registration hidden without flashing a closed message while loading', 
   expect(host.textContent).not.toContain('暂未开放注册')
   expect(host.textContent).not.toContain('无法获取注册状态')
   expect(host.textContent).not.toContain('注册一个')
+  const tab = [...host.querySelectorAll('button')].find(b => b.textContent === '注册')
+  await act(async () => tab!.click())
+  expect(host.textContent).toContain('正在检查')
+  expect(host.querySelector('form')).toBeNull()
   await act(async () => { finish(config) })
-  await vi.waitFor(() => expect(host.textContent).toContain('注册一个'))
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+  expect(host.querySelector('input[name="email"]')).not.toBeNull()
 })
 
 it('retries transient failures and allows a manual retry without claiming registration is closed', async () => {

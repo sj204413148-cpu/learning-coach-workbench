@@ -59,7 +59,7 @@ export function LoginPage() {
   const isAuthenticated = useAuthStore(st => st.isAuthenticated)
   const desktop = isDesktopAuthAvailable()
   const sourceCodeUrl = useSourceCodeUrl()
-  const [mode, setMode] = useState<Mode>('login')
+  const [requestedMode, setMode] = useState<Mode>('login')
   const publicConfig = usePublicConfig()
   const firstUser = publicConfig.data?.first_user === true
   const registrationMode = publicConfig.data?.registration_mode
@@ -67,6 +67,7 @@ export function LoginPage() {
   const canRegister = publicConfig.isSuccess && (firstUser || registrationMode === 'open' || registrationMode === 'invite')
   const registrationClosed = publicConfig.isSuccess && !firstUser && registrationMode === 'closed'
   const configUnavailable = publicConfig.isError || (publicConfig.isSuccess && !canRegister && !registrationClosed)
+  const mode = registrationClosed && requestedMode === 'register' ? 'login' : requestedMode
   const [username, setUsername] = useState(() => new URLSearchParams(window.location.search).get('username') || '')
   const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('invite') || '')
   const [email, setEmail] = useState('')
@@ -246,7 +247,7 @@ export function LoginPage() {
   }
 
   const switchMode = (m: Mode) => {
-    const nextMode = m === 'register' && !canRegister ? 'login' : m
+    const nextMode = m === 'register' && registrationClosed ? 'login' : m
     if (nextMode === 'register' && demoCredentials && !userEdited) {
       setUsername('')
       setPassword('')
@@ -348,7 +349,7 @@ export function LoginPage() {
               onChange={switchMode}
               options={[
                 { value: 'login', label: tr('登录') },
-                ...(canRegister ? [{ value: 'register' as const, label: tr('注册') }] : []),
+                ...(!registrationClosed ? [{ value: 'register' as const, label: tr('注册') }] : []),
               ]}
             />
           </div>}
@@ -386,6 +387,8 @@ export function LoginPage() {
               )}
               <Button variant="secondary" block onClick={() => switchMode('login')}>{tr('返回登录')}</Button>
             </section>
+          ) : mode === 'register' && !canRegister ? (
+            !configUnavailable && <p role="status" className={s.foot}>{tr('正在检查')}</p>
           ) : <form className={s.form} onSubmit={submit} noValidate>
             <Field label={tr(mode === 'login' ? '用户名或邮箱' : '用户名')} htmlFor={`${mode}-username`} error={errors.username && tr(errors.username)}>
               <Input
@@ -478,7 +481,7 @@ export function LoginPage() {
               {tr('还没有账号？')} <button type="button" onClick={() => switchMode('register')}>{tr('注册一个')}</button>
             </p>
           )}
-          {mode === 'login' && configUnavailable && (
+          {mode !== 'recover' && configUnavailable && (
             <p className={s.foot} role="status">
               {tr('无法获取注册状态。')} <button type="button" disabled={publicConfig.isFetching} onClick={() => void publicConfig.refetch()}>{tr('重试')}</button>
             </p>

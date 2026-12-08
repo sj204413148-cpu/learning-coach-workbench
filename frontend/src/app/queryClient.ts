@@ -22,6 +22,18 @@ export const queryClient = new QueryClient({
   },
 })
 
+// A direct /login mount starts the public request before App's guest effect.
+// Removing an observed query here silently cancels delivery to the login page.
+export function clearAccountCache() {
+  queryClient.removeQueries({
+    predicate: query => {
+      const key = query.queryKey
+      return !(query.isActive() && key.length === 2 && key[0] === 'system' && key[1] === 'public-config')
+    },
+  })
+  queryClient.getMutationCache().clear()
+}
+
 /** Query keys shared across screens so invalidation stays consistent. */
 export const qk = {
   dayProgress: ['day-progress'] as const,

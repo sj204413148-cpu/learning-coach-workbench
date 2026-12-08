@@ -9,7 +9,7 @@ import { announceSessionChange, SESSION_INVALIDATED_EVENT, setApiSessionUser } f
 import { clearChatSessionSelections } from '../services/chatSession'
 import { switchPomodoroAccount } from './pomodoroStore'
 import { syncBrowserTimeZone } from '../services/browserTimeZone'
-import { queryClient } from '../app/queryClient'
+import { clearAccountCache } from '../app/queryClient'
 import { resetShellSession } from '../app/shell/shellStore'
 
 export const OFFLINE_SESSION_SNAPSHOT_KEY = 'mnemox.offline-session-user'
@@ -153,7 +153,7 @@ function suspendAccount(): number {
   setApiSessionUser(null)
   clearChatSessionSelections()
   resetShellSession()
-  queryClient.clear()
+  clearAccountCache()
   void switchPomodoroAccount(null)
   syncEngine.stop()
   closeStudyDatabase()
