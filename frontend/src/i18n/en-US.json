@@ -2949,6 +2949,7 @@
   "如果你就是管理员，在服务器上运行：": "If you are the administrator, run this command on the server:",
   "复制命令": "Copy command",
   "返回登录": "Back to sign in",
+  "无法获取注册状态。": "Could not load registration status.",
   "这个站点暂未开放注册。": "Sign-ups are closed on this site.",
   "邀请码": "Invite code",
   "向站点管理员索取。": "Ask the site administrator for a code.",

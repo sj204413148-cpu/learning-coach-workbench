@@ -58,12 +58,55 @@ async function render(element: React.ReactNode, entry = '/login') {
   }
 }
 
+it('keeps registration hidden without flashing a closed message while loading', async () => {
+  const config = { app_name: '研习台', source_code_url: '', license: 'MIT', registration_mode: 'open' as const }
+  let finish!: (value: typeof config) => void
+  vi.mocked(getPublicSystemConfig).mockReturnValueOnce(new Promise<typeof config>(resolve => { finish = resolve }))
+  await render(<LoginPage />)
+  expect(host.textContent).not.toContain('暂未开放注册')
+  expect(host.textContent).not.toContain('无法获取注册状态')
+  expect(host.textContent).not.toContain('注册一个')
+  await act(async () => { finish(config) })
+  await vi.waitFor(() => expect(host.textContent).toContain('注册一个'))
+})
+
+it('retries transient failures and allows a manual retry without claiming registration is closed', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.mocked(getPublicSystemConfig).mockRejectedValue(new Error('offline'))
+    await act(async () => root.render(wrap(<LoginPage />)))
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+    expect(getPublicSystemConfig).toHaveBeenCalledTimes(3)
+    expect(host.textContent).not.toContain('暂未开放注册')
+    expect(host.textContent).toContain('无法获取注册状态')
+    expect(host.querySelector('button[type="submit"]')).not.toBeNull()
+    vi.mocked(getPublicSystemConfig).mockResolvedValue({
+      app_name: '研习台', source_code_url: '', license: 'MIT', registration_mode: 'open',
+    })
+    const retry = [...host.querySelectorAll('button')].find(b => b.textContent === '重试')
+    await act(async () => retry!.click())
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    expect(host.textContent).toContain('注册一个')
+    expect(host.textContent).not.toContain('无法获取注册状态')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('does not treat missing registration settings as open or closed', async () => {
+  vi.mocked(getPublicSystemConfig).mockResolvedValue({ app_name: '研习台', source_code_url: '', license: 'MIT' })
+  await render(<LoginPage />)
+  expect(host.textContent).toContain('无法获取注册状态')
+  expect(host.textContent).not.toContain('暂未开放注册')
+  expect(host.textContent).not.toContain('注册一个')
+})
+
 it('hides registration when closed and displays the self-hosted reset fallback', async () => {
   vi.mocked(getPublicSystemConfig).mockResolvedValue({
     app_name: '研习台', source_code_url: '', license: 'MIT', registration_mode: 'closed', first_user: false,
   })
   await render(<LoginPage />)
-  expect(host.textContent).toContain('这个站点暂未开放注册')
+  expect(host.textContent?.match(/这个站点暂未开放注册/g)).toHaveLength(1)
   expect([...host.querySelectorAll('button')].some(b => b.textContent === '注册')).toBe(false)
   const forgot = [...host.querySelectorAll('button')].find(x => x.textContent?.includes('忘记密码？'))
   expect(forgot).toBeTruthy()

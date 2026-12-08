@@ -62,10 +62,11 @@ export function LoginPage() {
   const [mode, setMode] = useState<Mode>('login')
   const publicConfig = usePublicConfig()
   const firstUser = publicConfig.data?.first_user === true
-  const registrationMode = publicConfig.data?.registration_mode || 'closed'
-  // A closed instance must not briefly expose an enabled registration form
-  // before public-config resolves (or when the request fails).
-  const canRegister = publicConfig.isSuccess && (firstUser || registrationMode !== 'closed')
+  const registrationMode = publicConfig.data?.registration_mode
+  // Keep registration unavailable until confirmed, without reporting a false closure.
+  const canRegister = publicConfig.isSuccess && (firstUser || registrationMode === 'open' || registrationMode === 'invite')
+  const registrationClosed = publicConfig.isSuccess && !firstUser && registrationMode === 'closed'
+  const configUnavailable = publicConfig.isError || (publicConfig.isSuccess && !canRegister && !registrationClosed)
   const [username, setUsername] = useState(() => new URLSearchParams(window.location.search).get('username') || '')
   const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('invite') || '')
   const [email, setEmail] = useState('')
@@ -352,7 +353,7 @@ export function LoginPage() {
             />
           </div>}
           {firstUser && mode === 'register' && <Notice tone="ink">{tr('这是这个站点的第一个账号，它会成为管理员。')}</Notice>}
-          {registrationMode === 'closed' && !firstUser && <Notice tone="ink">{tr('这个站点暂未开放注册。')}</Notice>}
+          {registrationClosed && <Notice tone="ink">{tr('这个站点暂未开放注册。')}</Notice>}
           {mode === 'login' && !desktop && demoCredentials && (
             <Notice tone="ink">{tr('已为你填好演示体验账号，直接点击下方「登录」即可体验完整功能。')}</Notice>
           )}
@@ -472,17 +473,21 @@ export function LoginPage() {
             </Button>
           </form>}
 
-          {mode !== 'recover' && <p className={s.foot}>
-            {mode === 'login' ? (
-              <>
-                {canRegister ? <>{tr('还没有账号？')} <button type="button" onClick={() => switchMode('register')}>{tr('注册一个')}</button></> : tr('这个站点暂未开放注册。')}
-              </>
-            ) : (
-              <>
-                {tr('已经有账号了？')} <button type="button" onClick={() => switchMode('login')}>{tr('直接登录')}</button>
-              </>
-            )}
-          </p>}
+          {mode === 'login' && canRegister && (
+            <p className={s.foot}>
+              {tr('还没有账号？')} <button type="button" onClick={() => switchMode('register')}>{tr('注册一个')}</button>
+            </p>
+          )}
+          {mode === 'login' && configUnavailable && (
+            <p className={s.foot} role="status">
+              {tr('无法获取注册状态。')} <button type="button" disabled={publicConfig.isFetching} onClick={() => void publicConfig.refetch()}>{tr('重试')}</button>
+            </p>
+          )}
+          {mode === 'register' && (
+            <p className={s.foot}>
+              {tr('已经有账号了？')} <button type="button" onClick={() => switchMode('login')}>{tr('直接登录')}</button>
+            </p>
+          )}
           <p className={s.foot}>
             <Link to="/welcome">{tr('项目介绍')}</Link>
             {' · '}
